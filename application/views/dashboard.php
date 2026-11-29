@@ -268,7 +268,7 @@
                         <i class="fa-solid fa-building-columns text-gray-500"></i>
                         <?= html_escape($nama_sekolah); ?>
                     </h3>
-                    <span class="text-xs font-semibold text-blue-600 dark:text-blue-400">NPSN: <?= html_escape($npsn); ?></span>
+                    <span class="text-xs font-semibold text-blue-600 dark:text-blue-400">NPSNN: <?= html_escape($npsn); ?></span>
                 </div>
 
                 <div class="p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
