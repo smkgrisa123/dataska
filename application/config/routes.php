@@ -59,3 +59,5 @@ $route['dashboard']            = 'dashboard/index';
 // Rute lainnya (jika masih digunakan)
 $route['akses']                = 'akses/index';
 $route['akses/(:any)']         = 'akses/$1';
+$route['tahunajaran'] = 'TahunAjaran';
+$route['tahunajaran/(:any)'] = 'TahunAjaran/$1';
