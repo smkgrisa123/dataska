@@ -12,7 +12,6 @@ class Auth extends CI_Controller
 
     public function index()
     {
-        // Jika sudah login, langsung arahkan ke dashboard atau role masing-masing
         if ($this->session->userdata('logged_in')) {
             $this->_redirect_by_role(
                 $this->session->userdata('role'),
@@ -29,21 +28,16 @@ class Auth extends CI_Controller
         $password = $this->input->post('password', true);
         $role     = $this->input->post('role', true);
 
-        // Cari user berdasarkan username di database
         $user = $this->db->get_where('users', ['username' => $username])->row();
 
         if ($user) {
-            // Cek apakah status akun aktif
             if ($user->status !== 'Aktif') {
                 $this->session->set_flashdata('error', 'Akun Anda tidak aktif! Silakan hubungi Administrator.');
                 redirect('auth');
                 return;
             }
 
-            // Cek Password (Mendukung Plain Text DAN Password Hash)
             if ($password === $user->password || password_verify($password, $user->password)) {
-
-                // Cek kesesuaian role yang dipilih di form login dengan data di database
                 if ($user->role !== $role) {
                     $this->session->set_flashdata('error', 'Hak akses (role) yang Anda pilih tidak sesuai dengan akun ini!');
                     redirect('auth');
@@ -51,62 +45,83 @@ class Auth extends CI_Controller
                 }
 
                 // =====================================================================
-                // CEK PENUGASAN WALI KELAS DARI TABEL ROMBEL (ROBUST & FLEKSIBEL)
+                // CARI ID GTK / GURU YANG SESUAI DENGAN USER LOGIN
                 // =====================================================================
-                $rombel_wali = null;
-                $guru_id = $user->guru_id ?? $user->id;
+                $gtk_ids = [];
 
-                // 1. Cek melalui relasi tabel guru dan id_gtk
-                $this->db->select('rombel.*');
-                $this->db->from('rombel');
-                $this->db->join('guru', 'guru.id = rombel.id_gtk', 'left');
-
-                if (!empty($guru_id)) {
-                    $this->db->where('rombel.id_gtk', $guru_id);
-                } else {
-                    $this->db->group_start();
-                    $this->db->where('LOWER(guru.nama) =', strtolower($user->nama));
-                    $this->db->or_where('LOWER(guru.username) =', strtolower($user->username));
-                    $this->db->or_where('LOWER(rombel.id_gtk) =', strtolower($user->id));
-                    $this->db->group_end();
+                if ($this->db->field_exists('guru_id', 'users') && !empty($user->guru_id)) {
+                    $gtk_ids[] = (int) $user->guru_id;
+                } elseif ($this->db->field_exists('id_gtk', 'users') && !empty($user->id_gtk)) {
+                    $gtk_ids[] = (int) $user->id_gtk;
                 }
-                $rombel_wali = $this->db->get()->row();
+                $nama_asli    = strtolower(preg_replace('/\s+/', ' ', trim((string) $user->nama)));
+                $nama_tanpa_w = preg_replace('/w$/i', '', $nama_asli);
+                $user_asli    = strtolower(trim((string) $user->username));
+                $fields_guru  = $this->db->list_fields('guru');
 
-                // 2. Cadangan pertama: Cek langsung berdasarkan id_gtk = user->id
-                if (!$rombel_wali) {
-                    $rombel_wali = $this->db->get_where('rombel', ['id_gtk' => $user->id])->row();
-                }
+                $this->db->select('id');
+                $this->db->from('guru');
+                $this->db->group_start();
 
-                // 3. Cadangan kedua: Cek berdasarkan id_gtk = guru_id
-                if (!$rombel_wali && !empty($guru_id)) {
-                    $rombel_wali = $this->db->get_where('rombel', ['id_gtk' => $guru_id])->row();
-                }
-
-                $is_wali_kelas  = false;
-                $rombel_id_wali = null;
-
-                if ($rombel_wali) {
-                    $is_wali_kelas  = true;
-                    $rombel_id_wali = $rombel_wali->id;
+                foreach (['nama_lengkap', 'nama', 'nama_ptk', 'nama_guru', 'gelar_nama', 'nama_wajib_pajak'] as $col_nama) {
+                    if (in_array($col_nama, $fields_guru, true)) {
+                        if ($nama_asli !== '') {
+                            $this->db->or_where("LOWER(TRIM($col_nama))", $nama_asli);
+                            $this->db->or_like("LOWER($col_nama)", $nama_asli, 'both');
+                        }
+                        if ($nama_tanpa_w !== '' && $nama_tanpa_w !== $nama_asli) {
+                            $this->db->or_like("LOWER($col_nama)", $nama_tanpa_w, 'both');
+                        }
+                    }
                 }
 
-                // Set Session Pengguna
+                foreach (['nik', 'nuptk', 'nip', 'username', 'email'] as $col_id) {
+                    if (in_array($col_id, $fields_guru, true) && $user_asli !== '') {
+                        $this->db->or_where("LOWER(TRIM($col_id))", $user_asli);
+                    }
+                }
+
+                $this->db->group_end();
+                $gurus = $this->db->get()->result();
+
+                $gtk_ids = array_values(array_unique(array_filter($gtk_ids)));
+                // =====================================================================
+                // AMBIL SEMUA ROMBEL YANG DITUGASKAN KEPADA GTK TERSEBUT
+                // =====================================================================
+                $rombel_ids = [];
+                if (!empty($gtk_ids) && $this->db->table_exists('rombel') && $this->db->field_exists('id_gtk', 'rombel')) {
+                    $rows_rombel = $this->db->select('id')
+                        ->from('rombel')
+                        ->where_in('id_gtk', $gtk_ids)
+                        ->get()
+                        ->result();
+
+                    foreach ($rows_rombel as $r) {
+                        $rombel_ids[] = (int) $r->id;
+                    }
+                }
+
+                $rombel_ids     = array_values(array_unique($rombel_ids));
+                $is_wali_kelas  = (strtolower((string) $user->role) === 'wali_kelas') || !empty($rombel_ids);
+                $rombel_id_wali = !empty($rombel_ids) ? $rombel_ids[0] : null;
+                $primary_gtk_id = !empty($gtk_ids) ? $gtk_ids[0] : null;
+
                 $this->session->set_userdata([
                     'id'            => $user->id,
-                    'guru_id'       => $guru_id,
+                    'guru_id'       => $primary_gtk_id,
+                    'gtk_id'        => $primary_gtk_id,
                     'nama'          => $user->nama,
                     'username'      => $user->username,
                     'role'          => $user->role,
                     'is_wali_kelas' => $is_wali_kelas,
-                    'rombel_id'     => $rombel_id_wali, // <-- Menyimpan ID rombel kelas bimbingan
+                    'rombel_id'     => $rombel_id_wali,
+                    'rombel_ids'    => $rombel_ids,
                     'logged_in'     => TRUE
                 ]);
 
-                // Buat label role yang rapi untuk pesan sukses
                 $role_label = $is_wali_kelas ? 'Wali Kelas' : ucwords(str_replace('_', ' ', $user->role));
                 $this->session->set_flashdata('success', 'Selamat datang kembali, ' . $user->nama . '! Anda berhasil login sebagai ' . $role_label);
 
-                // Redirect ke halaman sesuai role / status wali kelas
                 $this->_redirect_by_role($user->role, $is_wali_kelas);
             } else {
                 $this->session->set_flashdata('error', 'Password yang Anda masukkan salah!');
@@ -123,14 +138,12 @@ class Auth extends CI_Controller
         if ($role === 'administrator' || $role === 'wali_kelas' || $is_wali_kelas) {
             redirect('dashboard');
         } else {
-            // Mengarahkan role lain ke panel akses umum
             redirect('akses');
         }
     }
 
     public function logout()
     {
-        // Hapus seluruh sesi yang aktif dan kembalikan ke halaman login
         $this->session->sess_destroy();
         redirect('auth');
     }

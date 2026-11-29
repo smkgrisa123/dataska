@@ -1,56 +1,112 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
-class Dashboard extends CI_Controller
+class Dashboard extends MY_Controller
 {
     public function __construct()
     {
         parent::__construct();
-
-        // Proteksi langsung di dalam controller ini
-        if (!$this->session->userdata('logged_in')) {
-            $this->session->set_flashdata('error', 'Silakan login terlebih dahulu.');
-            redirect('auth');
-        }
     }
 
     public function index()
     {
         $data['title'] = 'Dashboard - DATASKA';
 
-        $role      = strtolower(trim((string) $this->session->userdata('role')));
-        $rombel_id = $this->session->userdata('rombel_id');
+        $role       = strtolower(trim((string) $this->session->userdata('role')));
+        $rombel_ids = $this->session->userdata('rombel_ids');
+        $rombel_id  = $this->session->userdata('rombel_id');
 
-        if ($role === 'wali_kelas' && !empty($rombel_id)) {
-            // Hitung khusus siswa aktif di rombel bimbingan
-            $data['total_siswa'] = $this->db->from('siswa')
-                ->where('rombel_id', $rombel_id)
-                ->where('status_validasi !=', 2)
-                ->where('status_validasi !=', 3)
-                ->count_all_results();
-
-            $data['siswa_l'] = $this->db->from('siswa')
-                ->where(['rombel_id' => $rombel_id, 'jk' => 'L'])
-                ->where('status_validasi !=', 2)
-                ->where('status_validasi !=', 3)
-                ->count_all_results();
-
-            $data['siswa_p'] = $this->db->from('siswa')
-                ->where(['rombel_id' => $rombel_id, 'jk' => 'P'])
-                ->where('status_validasi !=', 2)
-                ->where('status_validasi !=', 3)
-                ->count_all_results();
-
-            // Ambil nama kelas bimbingan
-            $this->db->select('rombel.*, master_kelas.nama_kelas');
-            $this->db->from('rombel');
-            $this->db->join('master_kelas', 'master_kelas.id = rombel.id_master_kelas', 'left');
-            $this->db->where('rombel.id', $rombel_id);
-            $rombel = $this->db->get()->row();
-
-            $data['info_kelas'] = ($rombel && isset($rombel->nama_kelas)) ? $rombel->nama_kelas : 'Bimbingan';
+        if (empty($rombel_ids) && !empty($rombel_id)) {
+            $rombel_ids = [(int) $rombel_id];
+        } elseif (!empty($rombel_ids) && is_array($rombel_ids)) {
+            $rombel_ids = array_values(array_unique(array_map('intval', $rombel_ids)));
         } else {
-            // Administrator: total siswa aktif keseluruhan
+            $rombel_ids = [];
+        }
+
+        // =====================================================================
+        // [DIGUNAKAN BERSAMA: WALI KELAS & ADMINISTRATOR]
+        // Ambil data profil sekolah agar tampil di dashboard wali kelas & admin
+        // =====================================================================
+        $tabel_sekolah = $this->db->table_exists('sekolah')
+            ? 'sekolah'
+            : ($this->db->table_exists('lembaga') ? 'lembaga' : null);
+        $data['sekolah'] = $tabel_sekolah ? $this->db->get($tabel_sekolah)->row() : null;
+
+        if ($role === 'wali_kelas') {
+            // =================================================================
+            // [KHUSUS WALI KELAS]
+            // Hitung statistik siswa & rekap rombel khusus rombel bimbingan
+            // =================================================================
+            $kolom_rombel_siswa = $this->get_kolom_rombel_siswa();
+
+            if (empty($rombel_ids)) {
+                $rombel_ids = $this->get_rombel_ids_wali_kelas();
+            }
+
+            if (!empty($rombel_ids)) {
+                $data['total_siswa'] = $this->db->from('siswa')
+                    ->where_in($kolom_rombel_siswa, $rombel_ids)
+                    ->where('status_validasi !=', 2)
+                    ->where('status_validasi !=', 3)
+                    ->count_all_results();
+
+                $data['siswa_l'] = $this->db->from('siswa')
+                    ->where_in($kolom_rombel_siswa, $rombel_ids)
+                    ->where('jk', 'L')
+                    ->where('status_validasi !=', 2)
+                    ->where('status_validasi !=', 3)
+                    ->count_all_results();
+
+                $data['siswa_p'] = $this->db->from('siswa')
+                    ->where_in($kolom_rombel_siswa, $rombel_ids)
+                    ->where('jk', 'P')
+                    ->where('status_validasi !=', 2)
+                    ->where('status_validasi !=', 3)
+                    ->count_all_results();
+
+                $ada_mk = $this->db->table_exists('master_kelas') && $this->db->field_exists('id_master_kelas', 'rombel');
+                $ada_nr = $this->db->field_exists('nama_rombel', 'rombel');
+
+                $sel = 'rombel.id';
+                if ($ada_mk && $ada_nr) {
+                    $sel .= ', COALESCE(master_kelas.nama_kelas, rombel.nama_rombel) as nama_kelas';
+                } elseif ($ada_mk) {
+                    $sel .= ', master_kelas.nama_kelas as nama_kelas';
+                } elseif ($ada_nr) {
+                    $sel .= ', rombel.nama_rombel as nama_kelas';
+                } else {
+                    $sel .= ', CONCAT("Rombel ", rombel.id) as nama_kelas';
+                }
+
+                $this->db->select($sel);
+                $this->db->from('rombel');
+                if ($ada_mk) {
+                    $this->db->join('master_kelas', 'master_kelas.id = rombel.id_master_kelas', 'left');
+                }
+                $this->db->where_in('rombel.id', $rombel_ids);
+                $list_rombel = $this->db->get()->result();
+
+                $nama_kelas = [];
+                foreach ($list_rombel as $r) {
+                    if (!empty($r->nama_kelas)) {
+                        $nama_kelas[] = $r->nama_kelas;
+                    }
+                }
+                $data['info_kelas']   = !empty($nama_kelas) ? implode(', ', $nama_kelas) : 'Bimbingan';
+                $data['rekap_rombel'] = $this->get_rekap_rombel($rombel_ids);
+            } else {
+                $data['total_siswa']  = 0;
+                $data['siswa_l']      = 0;
+                $data['siswa_p']      = 0;
+                $data['info_kelas']   = 'Belum Ditugaskan';
+                $data['rekap_rombel'] = [];
+            }
+        } else {
+            // =================================================================
+            // [KHUSUS ADMINISTRATOR]
+            // Statistik seluruh siswa, PTK/Tendik, rombel & rekap semua rombel
+            // =================================================================
             $data['total_siswa'] = $this->db->from('siswa')
                 ->where('status_validasi !=', 2)
                 ->where('status_validasi !=', 3)
@@ -68,40 +124,106 @@ class Dashboard extends CI_Controller
                 ->where('status_validasi !=', 3)
                 ->count_all_results();
 
-            // Jumlah Rombel
             $data['jumlah_rombel'] = $this->db->table_exists('rombel')
                 ? $this->db->count_all('rombel')
                 : 0;
 
-            // Hitung PTK & Tendik (menyesuaikan nama tabel jika memakai 'ptk' / 'guru' / 'tendik')
-            $ptk_stats = $this->hitung_ptk_tendik();
-            $data['jumlah_ptk']   = $ptk_stats['ptk_total'];
-            $data['ptk_l']        = $ptk_stats['ptk_l'];
-            $data['ptk_p']        = $ptk_stats['ptk_p'];
+            $ptk_stats             = $this->hitung_ptk_tendik();
+            $data['jumlah_ptk']    = $ptk_stats['ptk_total'];
+            $data['ptk_l']         = $ptk_stats['ptk_l'];
+            $data['ptk_p']         = $ptk_stats['ptk_p'];
             $data['jumlah_tendik'] = $ptk_stats['tendik_total'];
-            $data['tendik_l']     = $ptk_stats['tendik_l'];
-            $data['tendik_p']     = $ptk_stats['tendik_p'];
-            // Total keseluruhan PTK + Tendik
+            $data['tendik_l']      = $ptk_stats['tendik_l'];
+            $data['tendik_p']      = $ptk_stats['tendik_p'];
+
             $data['total_ptk_tendik'] = ($data['jumlah_ptk'] ?? 0) + ($data['jumlah_tendik'] ?? 0);
-
-            // Ambil rekap peserta didik per rombel (L, P, Jml, Lulus, Mutasi, Keluar)
-            $data['rekap_rombel'] = $this->get_rekap_rombel();
-
-            // Ambil profil sekolah (sesuaikan jika tabel bernama 'sekolah' atau 'lembaga')
-            $tabel_sekolah = $this->db->table_exists('sekolah') ? 'sekolah' : ($this->db->table_exists('lembaga') ? 'lembaga' : null);
-            $data['sekolah'] = $tabel_sekolah ? $this->db->get($tabel_sekolah)->row() : null;
-
-            // Ambil data profil sekolah dari tabel sekolah
-            $data['sekolah'] = $this->db->table_exists('sekolah')
-                ? $this->db->get('sekolah')->row()
-                : null;
-
-            $data['info_kelas'] = 'Administrator';
+            $data['rekap_rombel']     = $this->get_rekap_rombel();
+            $data['info_kelas']       = 'Administrator';
         }
 
         $this->load->view('template/header', $data);
         $this->load->view('dashboard', $data);
         $this->load->view('template/footer');
+    }
+
+    private function get_kolom_rombel_siswa()
+    {
+        if (!$this->db->table_exists('siswa')) {
+            return 'rombel_id';
+        }
+
+        foreach (['rombel_id', 'id_rombel', 'kelas_id', 'id_kelas'] as $col) {
+            if ($this->db->field_exists($col, 'siswa')) {
+                return $col;
+            }
+        }
+
+        return 'rombel_id';
+    }
+
+    private function get_rombel_ids_wali_kelas()
+    {
+        if (!$this->db->table_exists('rombel') || !$this->db->field_exists('id_gtk', 'rombel')) {
+            return [];
+        }
+
+        $gtk_ids     = [];
+        $session_gtk = $this->session->userdata('gtk_id') ?? $this->session->userdata('guru_id');
+        if (!empty($session_gtk)) {
+            $gtk_ids[] = (int) $session_gtk;
+        }
+
+        if ($this->db->table_exists('guru')) {
+            $nama_login   = strtolower(preg_replace('/\s+/', ' ', trim((string) $this->session->userdata('nama'))));
+            $nama_tanpa_w = preg_replace('/w$/i', '', $nama_login);
+            $user_login   = strtolower(trim((string) $this->session->userdata('username')));
+            $fields_guru  = $this->db->list_fields('guru');
+
+            $this->db->select('id')->from('guru')->group_start();
+            foreach (['nama_lengkap', 'nama', 'nama_ptk', 'nama_guru', 'gelar_nama', 'nama_wajib_pajak'] as $col) {
+                if (in_array($col, $fields_guru, true)) {
+                    if ($nama_login !== '') {
+                        $this->db->or_where("LOWER(TRIM($col))", $nama_login);
+                        $this->db->or_like("LOWER($col)", $nama_login, 'both');
+                    }
+                    if ($nama_tanpa_w !== '' && $nama_tanpa_w !== $nama_login) {
+                        $this->db->or_like("LOWER($col)", $nama_tanpa_w, 'both');
+                    }
+                }
+            }
+            foreach (['nik', 'nuptk', 'nip', 'username', 'email'] as $col_id) {
+                if (in_array($col_id, $fields_guru, true) && $user_login !== '') {
+                    $this->db->or_where("LOWER(TRIM($col_id))", $user_login);
+                }
+            }
+            $this->db->group_end();
+
+            foreach ($this->db->get()->result() as $g) {
+                if (isset($g->id)) {
+                    $gtk_ids[] = (int) $g->id;
+                }
+            }
+        }
+
+        $gtk_ids = array_values(array_unique(array_filter($gtk_ids)));
+        if (empty($gtk_ids)) {
+            return [];
+        }
+
+        $rows = $this->db->select('id')
+            ->from('rombel')
+            ->where_in('id_gtk', $gtk_ids)
+            ->get()
+            ->result();
+
+        $rombel_ids = [];
+        foreach ($rows as $row) {
+            if (isset($row->id)) {
+                $rombel_ids[] = (int) $row->id;
+            }
+        }
+
+        return array_values(array_unique($rombel_ids));
     }
 
     private function hitung_ptk_tendik()
@@ -115,7 +237,6 @@ class Dashboard extends CI_Controller
             'tendik_p'     => 0,
         ];
 
-        // Cek tabel 'ptk', jika tidak ada coba 'guru'
         $tabel_ptk = $this->db->table_exists('ptk') ? 'ptk' : ($this->db->table_exists('guru') ? 'guru' : null);
 
         if ($tabel_ptk) {
@@ -128,7 +249,6 @@ class Dashboard extends CI_Controller
                 : ($this->db->field_exists('kategori', $tabel_ptk) ? 'kategori' : null);
 
             if ($kolom_jenis) {
-                // Jika tendik disimpan dalam tabel yang sama dengan pembeda jenis/kategori
                 $this->db->from($tabel_ptk)
                     ->not_like($kolom_jenis, 'tendik', 'both')
                     ->not_like($kolom_jenis, 'tenaga kependidikan', 'both');
@@ -181,7 +301,6 @@ class Dashboard extends CI_Controller
             }
         }
 
-        // Jika ada tabel terpisah bernama 'tendik'
         if ($this->db->table_exists('tendik')) {
             $res['tendik_total'] = $this->db->count_all('tendik');
             $jk_tendik = $this->db->field_exists('jk', 'tendik')
@@ -197,14 +316,21 @@ class Dashboard extends CI_Controller
         return $res;
     }
 
-    private function get_rekap_rombel()
+    // Jika $only_rombel_ids diisi (misal rombel wali kelas), hanya ambil rombel tersebut;
+    // jika null/kosong (Administrator), ambil seluruh rombel.
+    private function get_rekap_rombel($only_rombel_ids = null)
     {
         if (!$this->db->table_exists('rombel') || !$this->db->table_exists('siswa')) {
             return [];
         }
 
+        if (is_array($only_rombel_ids) && empty($only_rombel_ids)) {
+            return [];
+        }
+
         $ada_master_kelas = $this->db->table_exists('master_kelas') && $this->db->field_exists('id_master_kelas', 'rombel');
         $ada_nama_rombel  = $this->db->field_exists('nama_rombel', 'rombel');
+        $kolom_rombel_sw  = $this->get_kolom_rombel_siswa();
 
         $select_nama = 'rombel.id';
         if ($ada_master_kelas && $ada_nama_rombel) {
@@ -230,7 +356,12 @@ class Dashboard extends CI_Controller
         if ($ada_master_kelas) {
             $this->db->join('master_kelas', 'master_kelas.id = rombel.id_master_kelas', 'left');
         }
-        $this->db->join('siswa', 'siswa.rombel_id = rombel.id', 'left');
+        $this->db->join('siswa', "siswa.{$kolom_rombel_sw} = rombel.id", 'left');
+
+        if (is_array($only_rombel_ids)) {
+            $this->db->where_in('rombel.id', array_map('intval', $only_rombel_ids));
+        }
+
         $this->db->group_by('rombel.id');
         $this->db->order_by('nama_rombel', 'ASC');
 

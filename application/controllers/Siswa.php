@@ -1,71 +1,175 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
-class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Controller (atau Admin_Controller)
+class Siswa extends MY_Controller
 {
-
     public function __construct()
     {
         parent::__construct();
         $this->load->model('Siswa_model');
         $this->load->model('Model_Tingkat');
         $this->load->model('Model_Rombel');
-
-        // Jika MY_Controller Anda sudah otomatis mengecek login/session, 
-        // Anda bisa menyisipkan pengecekan tambahan di sini jika perlu
     }
 
     public function index()
     {
-        $role          = $this->session->userdata('role');
-        $user_id       = $this->session->userdata('id'); // ID user yang sedang login
-        $rombel_id     = $this->session->userdata('rombel_id');
+        $role       = strtolower(trim((string) $this->session->userdata('role')));
+        $rombel_ids = $this->_get_rombel_ids_wali_kelas();
 
-        // Jika data rombel_id di session masih kosong tapi rolenya wali_kelas, 
-        // cari otomatis langsung dari database berdasarkan id_gtk = user_id
-        if (empty($rombel_id) && $role === 'wali_kelas') {
-            $cek_rombel = $this->db->get_where('rombel', ['id_gtk' => $user_id])->row();
-            if ($cek_rombel) {
-                $rombel_id = $cek_rombel->id;
-                // Simpan sementara ke session agar aman
+        if ($role === 'wali_kelas') {
+            if (!empty($rombel_ids)) {
                 $this->session->set_userdata([
                     'is_wali_kelas' => true,
-                    'rombel_id'     => $rombel_id
+                    'rombel_id'     => $rombel_ids[0],
+                    'rombel_ids'    => $rombel_ids,
                 ]);
+
+                if (method_exists($this->Siswa_model, 'get_siswa_by_rombels')) {
+                    $data['siswa'] = $this->Siswa_model->get_siswa_by_rombels($rombel_ids);
+                } elseif (count($rombel_ids) === 1 && method_exists($this->Siswa_model, 'get_siswa_by_rombel')) {
+                    $data['siswa'] = $this->Siswa_model->get_siswa_by_rombel($rombel_ids[0]);
+                } else {
+                    $data['siswa'] = $this->db->from('siswa')
+                        ->where_in('rombel_id', $rombel_ids)
+                        ->where('status_validasi !=', 2)
+                        ->where('status_validasi !=', 3)
+                        ->get()
+                        ->result();
+                }
+            } else {
+                $data['siswa'] = [];
             }
+        } else {
+            $data['siswa'] = $this->Siswa_model->get_all_siswa();
         }
 
-        // Tentukan data siswa yang akan ditampilkan
-        if ($role === 'wali_kelas' && !empty($rombel_id)) {
-            // Jika wali kelas, tampilkan HANYA siswa di rombel miliknya
-            $data['siswa'] = $this->Siswa_model->get_siswa_by_rombel($rombel_id);
+        // Susun daftar rombel untuk filter & aturan tampil dropdown
+        $ada_mk = $this->db->table_exists('master_kelas') && $this->db->field_exists('id_master_kelas', 'rombel');
+        $ada_nr = $this->db->field_exists('nama_rombel', 'rombel');
+
+        $sel_rombel = 'rombel.id';
+        if ($ada_mk && $ada_nr) {
+            $sel_rombel .= ', COALESCE(master_kelas.nama_kelas, rombel.nama_rombel) as nama_kelas';
+        } elseif ($ada_mk) {
+            $sel_rombel .= ', master_kelas.nama_kelas as nama_kelas';
+        } elseif ($ada_nr) {
+            $sel_rombel .= ', rombel.nama_rombel as nama_kelas';
         } else {
-            // Jika Administrator atau role lain, tampilkan seluruh siswa
-            $data['siswa'] = $this->Siswa_model->get_all_siswa();
+            $sel_rombel .= ', CONCAT("Rombel ", rombel.id) as nama_kelas';
+        }
+
+        if ($role === 'wali_kelas') {
+            $data['tampilkan_filter_rombel'] = (count($rombel_ids) > 1);
+
+            if (!empty($rombel_ids)) {
+                $this->db->select($sel_rombel)->from('rombel');
+                if ($ada_mk) {
+                    $this->db->join('master_kelas', 'master_kelas.id = rombel.id_master_kelas', 'left');
+                }
+                $this->db->where_in('rombel.id', $rombel_ids);
+                $this->db->order_by('nama_kelas', 'ASC');
+                $data['list_rombel_filter'] = $this->db->get()->result();
+            } else {
+                $data['list_rombel_filter'] = [];
+            }
+        } else {
+            $data['tampilkan_filter_rombel'] = true;
+
+            $this->db->select($sel_rombel)->from('rombel');
+            if ($ada_mk) {
+                $this->db->join('master_kelas', 'master_kelas.id = rombel.id_master_kelas', 'left');
+            }
+            $this->db->order_by('nama_kelas', 'ASC');
+            $data['list_rombel_filter'] = $this->db->get()->result();
         }
 
         $data['master_rombel']  = $this->Model_Rombel->get_all();
         $data['master_tingkat'] = $this->Model_Tingkat->get_all();
 
-        // Muat tampilan halaman siswa
         $this->load->view('template/header');
         $this->load->view('siswa/index', $data);
         $this->load->view('template/footer');
+    }
+
+    protected function _get_rombel_ids_wali_kelas()
+    {
+        $rombel_ids = $this->session->userdata('rombel_ids');
+        $rombel_id  = $this->session->userdata('rombel_id');
+
+        if (empty($rombel_ids) && !empty($rombel_id)) {
+            $rombel_ids = [(int) $rombel_id];
+        } elseif (!empty($rombel_ids) && is_array($rombel_ids)) {
+            $rombel_ids = array_values(array_unique(array_map('intval', $rombel_ids)));
+        } else {
+            $rombel_ids = [];
+        }
+
+        if (empty($rombel_ids) && $this->db->table_exists('rombel') && $this->db->field_exists('id_gtk', 'rombel')) {
+            $gtk_ids     = [];
+            $session_gtk = $this->session->userdata('gtk_id') ?? $this->session->userdata('guru_id');
+            if (!empty($session_gtk)) {
+                $gtk_ids[] = (int) $session_gtk;
+            }
+
+            if ($this->db->table_exists('guru')) {
+                $nama_login   = strtolower(preg_replace('/\s+/', ' ', trim((string) $this->session->userdata('nama'))));
+                $nama_tanpa_w = preg_replace('/w$/i', '', $nama_login);
+                $user_login   = strtolower(trim((string) $this->session->userdata('username')));
+                $fields_guru  = $this->db->list_fields('guru');
+
+                $this->db->select('id')->from('guru')->group_start();
+                foreach (['nama_lengkap', 'nama', 'nama_ptk', 'nama_guru', 'gelar_nama', 'nama_wajib_pajak'] as $col) {
+                    if (in_array($col, $fields_guru, true)) {
+                        if ($nama_login !== '') {
+                            $this->db->or_where("LOWER(TRIM($col))", $nama_login);
+                            $this->db->or_like("LOWER($col)", $nama_login, 'both');
+                        }
+                        if ($nama_tanpa_w !== '' && $nama_tanpa_w !== $nama_login) {
+                            $this->db->or_like("LOWER($col)", $nama_tanpa_w, 'both');
+                        }
+                    }
+                }
+                foreach (['nik', 'nuptk', 'nip', 'username', 'email'] as $col_id) {
+                    if (in_array($col_id, $fields_guru, true) && $user_login !== '') {
+                        $this->db->or_where("LOWER(TRIM($col_id))", $user_login);
+                    }
+                }
+                $this->db->group_end();
+
+                foreach ($this->db->get()->result() as $g) {
+                    if (isset($g->id)) {
+                        $gtk_ids[] = (int) $g->id;
+                    }
+                }
+            }
+
+            $gtk_ids = array_values(array_unique(array_filter($gtk_ids)));
+            if (!empty($gtk_ids)) {
+                $rows = $this->db->select('id')->from('rombel')->where_in('id_gtk', $gtk_ids)->get()->result();
+                foreach ($rows as $row) {
+                    if (isset($row->id)) {
+                        $rombel_ids[] = (int) $row->id;
+                    }
+                }
+                $rombel_ids = array_values(array_unique($rombel_ids));
+            }
+        }
+
+        return $rombel_ids;
     }
 
     public function simpan()
     {
         $id = $this->input->post('id');
         $data = [
-            'nama'          => $this->input->post('nama'),
-            'no_induk'      => $this->input->post('no_induk'),
-            'nisn'          => $this->input->post('nisn'),
+            'nama'            => $this->input->post('nama'),
+            'no_induk'        => $this->input->post('no_induk'),
+            'nisn'            => $this->input->post('nisn'),
             'tahun_ajaran_id' => $this->input->post('tahun_ajaran_id', true),
-            'tempat_lahir'  => $this->input->post('tempat_lahir'),
-            'tanggal_lahir' => $this->input->post('tanggal_lahir'),
-            'jk'            => $this->input->post('jk'),
-            'tingkat_id'    => $this->input->post('tingkat_id'),
-
+            'tempat_lahir'    => $this->input->post('tempat_lahir'),
+            'tanggal_lahir'   => $this->input->post('tanggal_lahir'),
+            'jk'              => $this->input->post('jk'),
+            'tingkat_id'      => $this->input->post('tingkat_id'),
         ];
 
         if (empty($id)) {
@@ -106,7 +210,6 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
 
     public function pd_keluar()
     {
-        // Mengambil data siswa yang keluar / mutasi (misal status_validasi = 3)
         $this->db->where('status_validasi', 3);
         $data['siswa_keluar'] = $this->db->get('siswa')->result();
 
@@ -115,106 +218,75 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
         $this->load->view('siswa/pd_keluar', $data);
         $this->load->view('template/footer');
     }
-    // Proses Simpan Data PD Keluar
-
 
     public function pd_lulus()
     {
-        // 1. Ambil data tahun ajaran untuk pilihan dropdown filter
         $data['list_tahun_ajaran'] = $this->db->get('tahun_ajaran')->result();
-
-        // 2. Tangkap parameter filter tahun jika dipilih user
         $tahun = $this->input->get('tahun');
 
-        // 3. Query utama data siswa lulus (status_validasi = 2)
         $this->db->where('status_validasi', 2);
 
-        // Jika filter tahun dipilih, tambahkan kondisi where
         if (!empty($tahun)) {
-            // Sesuaikan nama kolom tahun lulus di database Anda, misal: 'tahun_lulus' atau 'tahun_ajaran'
             $this->db->where('tahun_lulus', $tahun);
         }
 
         $data['siswa_lulus'] = $this->db->get('siswa')->result();
 
-        // 4. Load tampilan view
         $data['title'] = 'Data Peserta Didik Lulus';
         $this->load->view('template/header', $data);
         $this->load->view('siswa/pd_lulus', $data);
         $this->load->view('template/footer');
     }
 
-    // Menampilkan halaman edit siswa dengan sistem tab
-    // Menampilkan halaman edit siswa dengan sistem tab
     public function edit($id)
     {
-        // Ambil data siswa berdasarkan ID
-        $data['siswa'] = $this->db->get_where('siswa', ['id' => $id])->row();
-
-        if (!$data['siswa']) {
-            $this->session->set_flashdata('error', 'Data siswa tidak ditemukan.');
-            redirect('siswa');
-        }
         $data['siswa'] = $this->Siswa_model->get_by_id($id);
 
         if (!$data['siswa']) {
             $this->session->set_flashdata('error', 'Data siswa tidak ditemukan.');
             redirect('siswa');
         }
-        // Ambil data master pendukung
-        $data['provinces']     = $this->db->order_by('nama', 'ASC')->get('wilayah_provinsi')->result();
-        $data['pendidikan']    = $this->db->get('pendidikan')->result();
-        $data['pekerjaan']     = $this->db->get('pekerjaan')->result();
-        $data['penghasilan']   = $this->db->get('penghasilan')->result();
+
+        $data['provinces']           = $this->db->order_by('nama', 'ASC')->get('wilayah_provinsi')->result();
+        $data['pendidikan']          = $this->db->get('pendidikan')->result();
+        $data['pekerjaan']           = $this->db->get('pekerjaan')->result();
+        $data['penghasilan']         = $this->db->get('penghasilan')->result();
         $data['berkebutuhan_khusus'] = $this->db->get('berkebutuhan_khusus')->result();
-        $data['prestasi_list'] = $this->db->get_where('prestasi_siswa', ['siswa_id' => $id])->result();
-        $data['beasiswa_list'] = $this->db->get_where('beasiswa_siswa', ['siswa_id' => $id])->result();
-        $data['kesejahteraan_list'] = $this->db->get_where('kesejahteraan_siswa', ['siswa_id' => $id])->result();
-        $data['registrasi_masuk'] = $this->db->get_where('registrasi_masuk', ['siswa_id' => $id])->row();
-
-        // TAMBAHKAN BARIS INI:
-        $data['registrasi_keluar'] = $this->db->get_where('registrasi_keluar', ['siswa_id' => $id])->row();
-
-        $data['kompetensi_list'] = $this->db->get('kompetensi')->result();
-        $data['tahun_ajaran'] = $this->db->get('tahun_ajaran')->result();
-        $data['dokumen_list'] = $this->db->get_where('dokumen_siswa', ['siswa_id' => $id])->result();
+        $data['prestasi_list']       = $this->db->get_where('prestasi_siswa', ['siswa_id' => $id])->result();
+        $data['beasiswa_list']       = $this->db->get_where('beasiswa_siswa', ['siswa_id' => $id])->result();
+        $data['kesejahteraan_list']  = $this->db->get_where('kesejahteraan_siswa', ['siswa_id' => $id])->result();
+        $data['registrasi_masuk']    = $this->db->get_where('registrasi_masuk', ['siswa_id' => $id])->row();
+        $data['registrasi_keluar']   = $this->db->get_where('registrasi_keluar', ['siswa_id' => $id])->row();
+        $data['kompetensi_list']     = $this->db->get('kompetensi')->result();
+        $data['tahun_ajaran']        = $this->db->get('tahun_ajaran')->result();
+        $data['dokumen_list']        = $this->db->get_where('dokumen_siswa', ['siswa_id' => $id])->result();
 
         $this->load->view('template/header', $data);
-        $this->load->view('siswa/edit', $data); // Halaman utama edit yang memuat navigasi tab
+        $this->load->view('siswa/edit', $data);
         $this->load->view('template/footer');
     }
 
-
-
-    // Ambil data Kabupaten
     public function get_kabupaten($province_id)
     {
-        // Coba ganti 'provinsi_id' jika di database Anda namanya berbeda (misal: 'id_provinsi')
         $data = $this->db->get_where('wilayah_kabupaten', ['provinsi_id' => $province_id])->result();
         echo json_encode($data);
     }
 
-    // Ambil data Kecamatan
     public function get_kecamatan($regency_id)
     {
-        // Coba ganti 'kabupaten_id' jika di database Anda namanya berbeda (misal: 'id_kabupaten')
         $data = $this->db->get_where('wilayah_kecamatan', ['kabupaten_id' => $regency_id])->result();
         echo json_encode($data);
     }
 
-    // Ambil data Desa
     public function get_desa($district_id)
     {
-        // Coba ganti 'kecamatan_id' jika di database Anda namanya berbeda (misal: 'id_kecamatan')
         $data = $this->db->get_where('wilayah_desa', ['kecamatan_id' => $district_id])->result();
         echo json_encode($data);
     }
 
-    // Proses update data pribadi
     public function update_pribadi($id)
     {
         $data = [
-            // Data Pribadi
             'nama'                  => $this->input->post('nama'),
             'nama_panggilan'        => $this->input->post('nama_panggilan'),
             'nik'                   => $this->input->post('nik'),
@@ -227,17 +299,15 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
             'no_akte_lahir'         => $this->input->post('no_akte_lahir'),
             'agama'                 => $this->input->post('agama'),
             'kewarganegaraan_siswa' => $this->input->post('kewarganegaraan_siswa'),
-            'berkebutuhan_khusus'   => $this->input->post('berkebutuhan_khusus'), // Sesuaikan nama kolom di tabel siswa jika berbeda
+            'berkebutuhan_khusus'   => $this->input->post('berkebutuhan_khusus'),
             'status_orang_tua'      => $this->input->post('status_orang_tua'),
             'bahasa_sehari_hari'    => $this->input->post('bahasa_sehari_hari'),
 
-            // Data Alamat & ID Wilayah (Sangat Penting)
             'province_id'           => $this->input->post('province_id'),
             'regency_id'            => $this->input->post('regency_id'),
             'district_id'           => $this->input->post('district_id'),
             'village_id'            => $this->input->post('village_id'),
 
-            // Data Alamat & Tempat Tinggal
             'jalan'                 => $this->input->post('jalan'),
             'dusun'                 => $this->input->post('dusun'),
             'rt'                    => $this->input->post('rt'),
@@ -250,65 +320,59 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
             'bujur'                 => $this->input->post('bujur'),
             'tempat_tinggal'        => $this->input->post('tempat_tinggal'),
             'moda_transportasi'     => $this->input->post('moda_transportasi'),
-            'no_hp'                 => $this->input->post('no_hp'), // <-- Tambahkan baris ini
+            'no_hp'                 => $this->input->post('no_hp'),
 
+            'ayah_nama'             => $this->input->post('ayah_nama'),
+            'ayah_status'           => $this->input->post('ayah_status'),
+            'ayah_nik'              => $this->input->post('ayah_nik'),
+            'ayah_tahun_lahir'      => $this->input->post('ayah_tahun_lahir'),
+            'ayah_pendidikan'       => $this->input->post('ayah_pendidikan'),
+            'ayah_pekerjaan'        => $this->input->post('ayah_pekerjaan'),
+            'ayah_penghasilan'      => $this->input->post('ayah_penghasilan'),
+            'ayah_province_id'      => $this->input->post('ayah_province_id'),
+            'ayah_regency_id'       => $this->input->post('ayah_regency_id'),
+            'ayah_district_id'      => $this->input->post('ayah_district_id'),
+            'ayah_village_id'       => $this->input->post('ayah_village_id'),
+            'ayah_jalan'            => $this->input->post('ayah_jalan'),
+            'ayah_dusun'            => $this->input->post('ayah_dusun'),
+            'ayah_rt'               => $this->input->post('ayah_rt'),
+            'ayah_rw'               => $this->input->post('ayah_rw'),
+            'ayah_no_hp'            => $this->input->post('ayah_no_hp'),
 
-            // Ayah Kandung
-            'ayah_nama'         => $this->input->post('ayah_nama'),
-            'ayah_status'       => $this->input->post('ayah_status'),
-            'ayah_nik'          => $this->input->post('ayah_nik'),
-            'ayah_tahun_lahir'  => $this->input->post('ayah_tahun_lahir'),
-            'ayah_pendidikan'   => $this->input->post('ayah_pendidikan'),
-            'ayah_pekerjaan'    => $this->input->post('ayah_pekerjaan'),
-            'ayah_penghasilan'  => $this->input->post('ayah_penghasilan'),
-            'ayah_province_id'  => $this->input->post('ayah_province_id'),
-            'ayah_regency_id'   => $this->input->post('ayah_regency_id'),
-            'ayah_district_id'  => $this->input->post('ayah_district_id'),
-            'ayah_village_id'   => $this->input->post('ayah_village_id'),
-            'ayah_jalan'        => $this->input->post('ayah_jalan'),
-            'ayah_dusun'        => $this->input->post('ayah_dusun'),
-            'ayah_rt'           => $this->input->post('ayah_rt'),
-            'ayah_rw'           => $this->input->post('ayah_rw'),
-            'ayah_no_hp'        => $this->input->post('ayah_no_hp'),
+            'ibu_nama'              => $this->input->post('ibu_nama'),
+            'ibu_status'            => $this->input->post('ibu_status'),
+            'ibu_nik'               => $this->input->post('ibu_nik'),
+            'ibu_tahun_lahir'       => $this->input->post('ibu_tahun_lahir'),
+            'ibu_pendidikan'        => $this->input->post('ibu_pendidikan'),
+            'ibu_pekerjaan'         => $this->input->post('ibu_pekerjaan'),
+            'ibu_penghasilan'       => $this->input->post('ibu_penghasilan'),
+            'ibu_province_id'       => $this->input->post('ibu_province_id'),
+            'ibu_regency_id'        => $this->input->post('ibu_regency_id'),
+            'ibu_district_id'       => $this->input->post('ibu_district_id'),
+            'ibu_village_id'        => $this->input->post('ibu_village_id'),
+            'ibu_jalan'             => $this->input->post('ibu_jalan'),
+            'ibu_dusun'             => $this->input->post('ibu_dusun'),
+            'ibu_rt'                => $this->input->post('ibu_rt'),
+            'ibu_rw'                => $this->input->post('ibu_rw'),
+            'ibu_no_hp'             => $this->input->post('ibu_no_hp'),
 
-            // Ibu Kandung
-            'ibu_nama'          => $this->input->post('ibu_nama'),
-            'ibu_status'        => $this->input->post('ibu_status'),
-            'ibu_nik'           => $this->input->post('ibu_nik'),
-            'ibu_tahun_lahir'   => $this->input->post('ibu_tahun_lahir'),
-            'ibu_pendidikan'    => $this->input->post('ibu_pendidikan'),
-            'ibu_pekerjaan'     => $this->input->post('ibu_pekerjaan'),
-            'ibu_penghasilan'   => $this->input->post('ibu_penghasilan'),
-            'ibu_province_id'   => $this->input->post('ibu_province_id'),
-            'ibu_regency_id'    => $this->input->post('ibu_regency_id'),
-            'ibu_district_id'   => $this->input->post('ibu_district_id'),
-            'ibu_village_id'    => $this->input->post('ibu_village_id'),
-            'ibu_jalan'         => $this->input->post('ibu_jalan'),
-            'ibu_dusun'         => $this->input->post('ibu_dusun'),
-            'ibu_rt'            => $this->input->post('ibu_rt'),
-            'ibu_rw'            => $this->input->post('ibu_rw'),
-            'ibu_no_hp'         => $this->input->post('ibu_no_hp'),
-
-            // Wali Siswa
-            'wali_nama'         => $this->input->post('wali_nama'),
-            'wali_nik'          => $this->input->post('wali_nik'),
+            'wali_nama'             => $this->input->post('wali_nama'),
+            'wali_nik'              => $this->input->post('wali_nik'),
             'wali_status_hubungan'  => $this->input->post('wali_status_hubungan'),
-            'wali_tahun_lahir'  => $this->input->post('wali_tahun_lahir'),
-            'wali_pendidikan'   => $this->input->post('wali_pendidikan'),
-            'wali_pekerjaan'    => $this->input->post('wali_pekerjaan'),
-            'wali_penghasilan'  => $this->input->post('wali_penghasilan'),
-            'wali_province_id'  => $this->input->post('wali_province_id'),
-            'wali_regency_id'   => $this->input->post('wali_regency_id'),
-            'wali_district_id'  => $this->input->post('wali_district_id'),
-            'wali_village_id'   => $this->input->post('wali_village_id'),
-            'wali_jalan'        => $this->input->post('wali_jalan'),
-            'wali_dusun'        => $this->input->post('wali_dusun'),
-            'wali_rt'           => $this->input->post('wali_rt'),
-            'wali_rw'           => $this->input->post('wali_rw'),
-            'wali_no_hp'        => $this->input->post('wali_no_hp'),
+            'wali_tahun_lahir'      => $this->input->post('wali_tahun_lahir'),
+            'wali_pendidikan'       => $this->input->post('wali_pendidikan'),
+            'wali_pekerjaan'        => $this->input->post('wali_pekerjaan'),
+            'wali_penghasilan'      => $this->input->post('wali_penghasilan'),
+            'wali_province_id'      => $this->input->post('wali_province_id'),
+            'wali_regency_id'       => $this->input->post('wali_regency_id'),
+            'wali_district_id'      => $this->input->post('wali_district_id'),
+            'wali_village_id'       => $this->input->post('wali_village_id'),
+            'wali_jalan'            => $this->input->post('wali_jalan'),
+            'wali_dusun'            => $this->input->post('wali_dusun'),
+            'wali_rt'               => $this->input->post('wali_rt'),
+            'wali_rw'               => $this->input->post('wali_rw'),
+            'wali_no_hp'            => $this->input->post('wali_no_hp'),
 
-
-            // Data Periodik
             'tinggi_badan'          => $this->input->post('tinggi_badan', true),
             'berat_badan'           => $this->input->post('berat_badan', true),
             'lingkar_kepala'        => $this->input->post('lingkar_kepala', true),
@@ -322,8 +386,6 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
             'riwayat_penyakit'      => $this->input->post('riwayat_penyakit', true),
             'golongan_darah'        => $this->input->post('golongan_darah', true),
 
-
-            // Data Tamat Belajar / Kelulusan
             'nomor_ijazah'          => $this->input->post('nomor_ijazah'),
             'tanggal_ijazah'        => $this->input->post('tanggal_ijazah'),
             'melanjutkan_ke'        => $this->input->post('melanjutkan_ke'),
@@ -333,20 +395,17 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
             'penghasilan_lulus'     => $this->input->post('penghasilan_lulus'),
         ];
 
-        // 2. Konfigurasi dan Proses Upload File Ijazah
         if (!empty($_FILES['file_ijazah']['name'])) {
-            $config['upload_path']   = './assets/uploads/ijazah/'; // Pastikan folder ini ada
+            $config['upload_path']   = './assets/uploads/ijazah/';
             $config['allowed_types'] = 'pdf|jpg|jpeg|png';
-            $config['max_size']      = 2048; // Maksimal 2MB
+            $config['max_size']      = 2048;
 
             $this->load->library('upload', $config);
 
             if ($this->upload->do_upload('file_ijazah')) {
                 $uploadData = $this->upload->data();
-                // Masukkan nama file ke array data database (sesuaikan nama kolom di database Anda)
                 $data['file_ijazah'] = $uploadData['file_name'];
             } else {
-                // Jika upload gagal, Anda bisa set flashdata error jika diperlukan
                 $this->session->set_flashdata('error', $this->upload->display_errors());
             }
         }
@@ -372,7 +431,7 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
 
         $this->db->insert('prestasi_siswa', $data);
         $this->session->set_flashdata('success', 'Data prestasi berhasil ditambahkan!');
-        redirect('siswa/edit/' . $siswa_id . '#prestasi'); // <-- Tambahkan #prestasi
+        redirect('siswa/edit/' . $siswa_id . '#prestasi');
     }
 
     public function update_prestasi($id, $siswa_id)
@@ -390,14 +449,14 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
         $this->db->update('prestasi_siswa', $data);
 
         $this->session->set_flashdata('success', 'Data prestasi berhasil diperbarui!');
-        redirect('siswa/edit/' . $siswa_id . '#prestasi'); // <-- Tambahkan #prestasi
+        redirect('siswa/edit/' . $siswa_id . '#prestasi');
     }
 
     public function hapus_prestasi($id, $siswa_id)
     {
         $this->db->delete('prestasi_siswa', ['id' => $id]);
         $this->session->set_flashdata('success', 'Data prestasi berhasil dihapus!');
-        redirect('siswa/edit/' . $siswa_id . '#prestasi'); // <-- Tambahkan #prestasi
+        redirect('siswa/edit/' . $siswa_id . '#prestasi');
     }
 
     public function tambah_beasiswa($siswa_id)
@@ -438,7 +497,6 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
         redirect('siswa/edit/' . $siswa_id . '#beasiswa');
     }
 
-    // 2. Fungsi Aksi Kesejahteraan:
     public function tambah_kesejahteraan($siswa_id)
     {
         $data = [
@@ -475,11 +533,10 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
         redirect('siswa/edit/' . $siswa_id . '#kesejahteraan');
     }
 
-    // 2. Fungsi Aksi Registrasi Masuk:
     public function simpan_registrasi_masuk($siswa_id)
     {
         $jenis_pendaftaran = $this->input->post('jenis_pendaftaran', true);
-        $no_induk          = $this->input->post('no_induk', true); // Ambil input no_induk dari form registrasi
+        $no_induk          = $this->input->post('no_induk', true);
 
         $post_data = [
             'siswa_id'             => $siswa_id,
@@ -497,7 +554,6 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
             'alasan_pindah'        => ($jenis_pendaftaran === 'Pindahan') ? $this->input->post('alasan_pindah', true) : null,
         ];
 
-        // 1. Simpan atau Update ke tabel registrasi_masuk
         $cek = $this->db->get_where('registrasi_masuk', ['siswa_id' => $siswa_id])->row();
 
         if ($cek) {
@@ -507,7 +563,6 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
             $this->db->insert('registrasi_masuk', $post_data);
         }
 
-        // 2. OTOMATIS SYNC: Update juga kolom no_induk di tabel utama siswa
         $this->db->where('id', $siswa_id);
         $this->db->update('siswa', ['no_induk' => $no_induk]);
 
@@ -521,7 +576,6 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
         $tanggal_keluar = $this->input->post('tanggal_keluar', true);
         $tanggal_surat  = $this->input->post('tanggal_surat', true);
 
-        // Otomatisasi tanggal jika kosong / 0000-00-00
         if (empty($tanggal_keluar) || $tanggal_keluar == '0000-00-00') {
             $tanggal_keluar = (!empty($tanggal_surat) && $tanggal_surat != '0000-00-00') ? $tanggal_surat : date('Y-m-d');
         }
@@ -552,7 +606,6 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
             $this->db->insert('registrasi_keluar', $data);
         }
 
-        // Ubah status validasi siswa menjadi 3 (keluar) dan kosongkan rombel_id
         $this->db->where('id', $siswa_id)->update('siswa', [
             'status_validasi' => 3,
             'rombel_id'       => NULL
@@ -565,8 +618,6 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
     public function keluar()
     {
         $data['siswa_keluar'] = $this->Siswa_model->get_siswa_keluar();
-
-        // Ambil data tahun ajaran untuk dropdown filter
         $data['tahun_ajaran'] = $this->db->get('tahun_ajaran')->result();
 
         $data['total_keluar'] = count($data['siswa_keluar']);
@@ -577,7 +628,7 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
 
         $data['content'] = 'siswa/pd_keluar';
         $this->load->view('template/header', $data);
-        $this->load->view('siswa/pd_keluar', $data); // Menampilkan view data siswa keluar
+        $this->load->view('siswa/pd_keluar', $data);
         $this->load->view('template/footer');
     }
 
@@ -587,16 +638,12 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
             redirect('siswa/keluar');
         }
 
-        // 1. Ambil data registrasi keluar berdasarkan ID baris tabel registrasi_keluar
         $reg_keluar = $this->db->get_where('registrasi_keluar', ['id' => $id])->row();
 
         if ($reg_keluar) {
-            $siswa_id = $reg_keluar->siswa_id; // Mendapatkan ID asli siswa dari kolom siswa_id
+            $siswa_id = $reg_keluar->siswa_id;
 
-            // 2. Kembalikan status validasi siswa di tabel 'siswa' menjadi aktif (misal: 1)
             $this->db->where('id', $siswa_id)->update('siswa', ['status_validasi' => 1]);
-
-            // 3. Hapus data dari tabel registrasi_keluar berdasarkan ID barisnya
             $this->db->where('id', $id)->delete('registrasi_keluar');
         }
 
@@ -606,19 +653,17 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
 
     public function upload_dokumen($siswa_id)
     {
-
-        // Konfigurasi Upload File
-        $config['upload_path']   = './uploads/dokumen/'; // Pastikan folder ini ada di root project
+        $config['upload_path'] = './uploads/dokumen/';
         if (!is_dir($config['upload_path'])) {
             mkdir($config['upload_path'], 0777, TRUE);
         }
 
         $config['allowed_types'] = 'jpg|jpeg|png|pdf';
-        $config['max_size']      = 1024; // Maksimal 1 MB sesuai label UI
+        $config['max_size']      = 1024;
         $config['encrypt_name']  = TRUE;
 
         $this->load->library('upload', $config);
-        $jenis_dokumen = $this->input->post('jenis_dokumen'); // foto_diri, kartu_keluarga, akte_kelahiran, ijazah
+        $jenis_dokumen = $this->input->post('jenis_dokumen');
 
         if (!$this->upload->do_upload('berkas_file')) {
             $error = $this->upload->display_errors('', '');
@@ -628,28 +673,24 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
             $nama_file = $file_data['file_name'];
             $ukuran_kb = round($file_data['file_size'], 2) . ' KB';
 
-            // Cek apakah dokumen jenis ini sudah pernah diunggah sebelumnya
             $existing = $this->db->get_where('dokumen_siswa', [
-                'siswa_id' => $siswa_id,
+                'siswa_id'      => $siswa_id,
                 'jenis_dokumen' => $jenis_dokumen
             ])->row();
 
             if ($existing) {
-                // Hapus file fisik lama jika ada
                 @unlink('./uploads/dokumen/' . $existing->nama_file);
-                // Update record database
                 $this->db->where('id', $existing->id);
                 $this->db->update('dokumen_siswa', [
-                    'nama_file' => $nama_file,
+                    'nama_file'   => $nama_file,
                     'ukuran_file' => $ukuran_kb
                 ]);
             } else {
-                // Insert baru
                 $this->db->insert('dokumen_siswa', [
-                    'siswa_id' => $siswa_id,
+                    'siswa_id'      => $siswa_id,
                     'jenis_dokumen' => $jenis_dokumen,
-                    'nama_file' => $nama_file,
-                    'ukuran_file' => $ukuran_kb
+                    'nama_file'     => $nama_file,
+                    'ukuran_file'   => $ukuran_kb
                 ]);
             }
 
@@ -672,15 +713,11 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
 
     public function get_detail_json($id)
     {
-        // Ambil data siswa berdasarkan ID
-        $siswa = $this->db->get_where('siswa', ['id' => $id])->row();
-
-        // Ambil dokumen siswa
+        $siswa   = $this->db->get_where('siswa', ['id' => $id])->row();
         $dokumen = $this->db->get_where('dokumen_siswa', ['siswa_id' => $id])->result();
 
-        // Gabungkan dan kirim sebagai format JSON
         echo json_encode([
-            'siswa' => $siswa,
+            'siswa'        => $siswa,
             'dokumen_list' => $dokumen
         ]);
     }
@@ -737,11 +774,8 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
         $data['prestasi_list']      = $this->db->get_where('prestasi_siswa', ['siswa_id' => $id])->result();
         $data['beasiswa_list']      = $this->db->get_where('beasiswa_siswa', ['siswa_id' => $id])->result();
         $data['kesejahteraan_list'] = $this->db->get_where('kesejahteraan_siswa', ['siswa_id' => $id])->result();
-
-        // Ambil data registrasi masuk secara langsung (karena kolom jurusan/bidang sudah ada di tabel ini)
         $data['registrasi_masuk']   = $this->db->get_where('registrasi_masuk', ['siswa_id' => $id])->row();
 
-        // Ambil data registrasi keluar dengan JOIN ke tabel tahun_ajaran agar semester muncul
         $sql_reg_keluar = "SELECT registrasi_keluar.*, 
                                   CONCAT(tahun_ajaran.nama, ' (', tahun_ajaran.semester, ')') as nama_tahun_ajaran 
                            FROM registrasi_keluar 
@@ -762,26 +796,22 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
             $path = $_FILES["file_excel"]["tmp_name"];
 
             $sukses = 0;
-            $gagal = 0;
+            $gagal  = 0;
 
-            // Membaca file CSV dengan pemisah titik koma (;)
             if (($handle = fopen($path, "r")) !== FALSE) {
                 $row_no = 0;
                 while (($cols = fgetcsv($handle, 10000, ";")) !== FALSE) {
                     $row_no++;
-                    // Lewati 2 baris pertama (Header / Judul Tabel)
                     if ($row_no <= 2) continue;
 
-                    // Pastikan jumlah kolom minimal mencukupi
                     if (count($cols) >= 5) {
-                        // Data Pribadi & Alamat untuk Tabel 'siswa'
                         $data_siswa = [
                             'nama'                  => trim($cols[1] ?? ''),
                             'nama_panggilan'        => trim($cols[2] ?? ''),
                             'nik'                   => str_replace("'", "", trim($cols[3] ?? '')),
                             'nisn'                  => str_replace("'", "", trim($cols[4] ?? '')),
                             'no_induk'              => str_replace("'", "", trim($cols[5] ?? '')),
-                            'jk' => !empty(trim($cols[6] ?? '')) && trim($cols[6]) !== '-' ? trim($cols[6]) : 'L',
+                            'jk'                    => !empty(trim($cols[6] ?? '')) && trim($cols[6]) !== '-' ? trim($cols[6]) : 'L',
                             'tempat_lahir'          => trim($cols[7] ?? ''),
                             'tanggal_lahir'         => !empty($cols[8]) ? date('Y-m-d', strtotime(str_replace('/', '-', trim($cols[8])))) : null,
                             'no_kk'                 => str_replace("'", "", trim($cols[9] ?? '')),
@@ -866,11 +896,9 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
                         }
 
                         if (!empty($data_siswa['nama'])) {
-                            // 1. Insert ke tabel 'siswa' dan ambil ID-nya
                             $siswa_id = $this->Siswa_model->insert_siswa($data_siswa);
 
                             if ($siswa_id) {
-                                // 2. Insert ke tabel relasi 'registrasi_masuk'
                                 $data_registrasi = [
                                     'siswa_id'             => $siswa_id,
                                     'jenis_pendaftaran'    => trim($cols[77] ?? ''),
@@ -896,7 +924,6 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
                 fclose($handle);
             }
 
-            // Set Flashdata untuk SweetAlert2 Toast
             if ($sukses > 0) {
                 $this->session->set_flashdata('success', 'Berhasil mengimpor ' . $sukses . ' data peserta didik.' . ($gagal > 0 ? ' (Gagal: ' . $gagal . ')' : ''));
             } else {
@@ -910,53 +937,51 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
         }
     }
 
-
     public function download_template()
     {
-        // Nama file Template Excel khusus Import
         $filename = "TEMPLATE_IMPORT_DATASKA_SMK_GRISA.xls";
 
-        // Header agar browser membaca file sebagai dokumen Excel
         header("Content-type: application/vnd-ms-excel");
         header("Content-Disposition: attachment; filename=\"$filename\"");
         header("Pragma: no-cache");
         header("Expires: 0");
 
-        // PASTIKAN MEMUAT VIEW INI (bukan export_excel_view)
         $this->load->view('siswa/import_template_view');
     }
 
-
     public function export_excel()
     {
-        // Set zona waktu ke Waktu Indonesia Barat (WIB)
         date_default_timezone_set('Asia/Jakarta');
 
-        $role      = $this->session->userdata('role');
-        $rombel_id = $this->session->userdata('rombel_id');
+        $role       = strtolower(trim((string) $this->session->userdata('role')));
+        $rombel_ids = $this->_get_rombel_ids_wali_kelas();
 
-        // Ubah role ke huruf kecil semua untuk menghindari perbedaan penulisan (Wali Kelas vs wali_kelas)
-        $role_lower = strtolower(trim($role));
-
-        // Cek apakah yang login adalah wali kelas dan memiliki rombel_id
-        if (($role_lower === 'wali_kelas' || $role_lower === 'wali kelas') && !empty($rombel_id)) {
-            // Ambil khusus siswa di rombel yang diampu (jumlahnya 25 siswa)
-            $data['siswa'] = $this->Siswa_model->get_siswa_by_rombel($rombel_id);
+        if (($role === 'wali_kelas' || $role === 'wali kelas') && !empty($rombel_ids)) {
+            if (method_exists($this->Siswa_model, 'get_siswa_by_rombels')) {
+                $data['siswa'] = $this->Siswa_model->get_siswa_by_rombels($rombel_ids);
+            } elseif (count($rombel_ids) === 1 && method_exists($this->Siswa_model, 'get_siswa_by_rombel')) {
+                $data['siswa'] = $this->Siswa_model->get_siswa_by_rombel($rombel_ids[0]);
+            } else {
+                $data['siswa'] = $this->db->from('siswa')
+                    ->where_in('rombel_id', $rombel_ids)
+                    ->where('status_validasi !=', 2)
+                    ->where('status_validasi !=', 3)
+                    ->get()
+                    ->result();
+            }
+        } elseif ($role === 'wali_kelas' || $role === 'wali kelas') {
+            $data['siswa'] = [];
         } else {
-            // Jika Admin atau Staff, ambil seluruh data siswa se-sekolah
             $data['siswa'] = $this->Siswa_model->get_all_siswa();
         }
 
-        // Nama file Excel
         $filename = "DATASKA_SMK_GRISA_" . date('Y-m-d') . ".xls";
 
-        // Header agar browser membaca file sebagai dokumen Excel
         header("Content-type: application/vnd-ms-excel");
         header("Content-Disposition: attachment; filename=\"$filename\"");
         header("Pragma: no-cache");
         header("Expires: 0");
 
-        // Load view khusus untuk format tabel excel
         $this->load->view('siswa/export_excel_view', $data);
     }
 
@@ -971,7 +996,6 @@ class Siswa extends MY_Controller // <-- Diubah dari CI_Controller ke MY_Control
         $data['siswa'] = $this->Siswa_model->get_siswa_by_ids($ids_array);
         $data['title'] = 'Pratinjau Cetak Data Peserta Didik';
 
-        // Cukup panggil header utama, view inline (tanpa sidebar ganda), dan footer
         $this->load->view('template/header', $data);
         $this->load->view('siswa/cetak_inline_view', $data);
         $this->load->view('template/footer');

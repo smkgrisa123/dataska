@@ -86,21 +86,24 @@
         </div>
 
         <!-- Bagian Kanan: Filter Rombel -->
-        <div class="flex items-center gap-2">
-            <select id="filterRombel" class="px-3 py-2 border rounded-lg text-xs dark:bg-gray-700 dark:border-gray-600 dark:text-white">
-                <option value="">Rombel ...</option>
-                <?php if (!empty($master_rombel)) : ?>
-                    <?php foreach ($master_rombel as $r) : ?>
-                        <?php
-                        $nama_rombel = isset($r->nama_kelas) ? $r->nama_kelas : (isset($r->nama) ? $r->nama : (isset($r->rombel) ? $r->rombel : ''));
-                        ?>
-                        <?php if (!empty($nama_rombel)) : ?>
-                            <option value="<?= $nama_rombel; ?>"><?= $nama_rombel; ?></option>
-                        <?php endif; ?>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </select>
-        </div>
+        <?php if (!empty($tampilkan_filter_rombel)) : ?>
+            <?php $sumber_rombel = !empty($list_rombel_filter) ? $list_rombel_filter : ($master_rombel ?? []); ?>
+            <div class="flex items-center gap-2">
+                <select id="filterRombel" class="px-3 py-2 border rounded-lg text-xs dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                    <option value="">Rombel ...</option>
+                    <?php if (!empty($sumber_rombel)) : ?>
+                        <?php foreach ($sumber_rombel as $r) : ?>
+                            <?php
+                            $nama_rombel = isset($r->nama_kelas) ? $r->nama_kelas : (isset($r->nama) ? $r->nama : (isset($r->rombel) ? $r->rombel : ''));
+                            ?>
+                            <?php if (!empty($nama_rombel)) : ?>
+                                <option value="<?= htmlspecialchars($nama_rombel, ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars($nama_rombel, ENT_QUOTES, 'UTF-8'); ?></option>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </select>
+            </div>
+        <?php endif; ?>
     </div>
 
     <!-- 2. CARD BAGIAN BAWAH: Kotak Khusus Tabel (Menggunakan ScrollY DataTables ala Dapodik) -->
