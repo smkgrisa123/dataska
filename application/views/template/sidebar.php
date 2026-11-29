@@ -27,8 +27,8 @@ $dashboard_url = base_url('dashboard');
                 <i class="fa-solid fa-shield-halved"></i>
             </div>
             <div x-show="sidebarOpen" x-cloak x-transition.opacity class="whitespace-nowrap">
-                <h1 class="font-bold text-sm leading-tight">Aplikasi Pengawasan</h1>
-                <span class="text-xs text-blue-600 dark:text-blue-400 font-semibold">TKA</span>
+                <h1 class="font-bold text-sm leading-tight">Data Sekolah Terintegrasi</h1>
+                <span class="text-xs text-blue-600 dark:text-blue-400 font-semibold">DATASKA</span>
             </div>
         </div>
     </div>
