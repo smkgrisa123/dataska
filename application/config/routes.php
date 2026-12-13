@@ -61,3 +61,5 @@ $route['akses']                = 'akses/index';
 $route['akses/(:any)']         = 'akses/$1';
 $route['tahunajaran'] = 'Tahunajaran';
 $route['tahunajaran/(:any)'] = 'Tahunajaran/$1';
+$route['master_kelas'] = 'Master_Kelas';
+$route['master_kelas/(:any)'] = 'Master_Kelas/$1';
