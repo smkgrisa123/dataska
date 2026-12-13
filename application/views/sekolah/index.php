@@ -1,4 +1,11 @@
 <?php
+$role_bersih        = strtolower(trim((string) ($role ?? $this->session->userdata('role'))));
+$is_wali_kelas      = (bool) ($is_wali_kelas ?? $this->session->userdata('is_wali_kelas')) || ($role_bersih === 'wali_kelas');
+$is_staf            = ($role_bersih === 'staf');
+$is_admin           = ($role_bersih === 'administrator');
+$can_manage_sekolah = ($is_admin && !$is_staf && !$is_wali_kelas);
+
+
 $sekolahAktif = !empty($sekolah) ? $sekolah[0] : null;
 
 $sosmedAktif = [
@@ -56,17 +63,19 @@ $petaUrl = ($sekolahAktif && !empty($sekolahAktif->lintang) && !empty($sekolahAk
                     </select>
                 <?php endif; ?>
 
-                <button type="button" @click="bukaModalTambah()" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-white hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-semibold border border-gray-200 dark:border-gray-700 shadow-2xs transition cursor-pointer">
-                    <i class="fa-solid fa-plus mr-1.5 text-blue-600"></i> Tambah Sekolah
-                </button>
+                <?php if ($can_manage_sekolah): ?>
+                    <button type="button" @click="bukaModalTambah()" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-white hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-semibold border border-gray-200 dark:border-gray-700 shadow-2xs transition cursor-pointer">
+                        <i class="fa-solid fa-plus mr-1.5 text-blue-600"></i> Tambah Sekolah
+                    </button>
 
-                <?php if ($sekolahAktif): ?>
-                    <button type="button" @click="bukaModalEdit(<?= $sekolahAktif->id; ?>)" class="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-xs transition cursor-pointer">
-                        <i class="fa-solid fa-pen-to-square mr-1.5"></i> Ubah Profil
-                    </button>
-                    <button type="button" @click="konfirmasiHapus('<?= site_url('sekolah/hapus/' . $sekolahAktif->id); ?>')" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-semibold border border-red-200/70 transition cursor-pointer">
-                        <i class="fa-solid fa-trash-can mr-1.5"></i> Hapus
-                    </button>
+                    <?php if ($sekolahAktif): ?>
+                        <button type="button" @click="bukaModalEdit(<?= $sekolahAktif->id; ?>)" class="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-xs transition cursor-pointer">
+                            <i class="fa-solid fa-pen-to-square mr-1.5"></i> Ubah Profil
+                        </button>
+                        <button type="button" @click="konfirmasiHapus('<?= site_url('sekolah/hapus/' . $sekolahAktif->id); ?>')" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-semibold border border-red-200/70 transition cursor-pointer">
+                            <i class="fa-solid fa-trash-can mr-1.5"></i> Hapus
+                        </button>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
         </div>
@@ -295,17 +304,21 @@ $petaUrl = ($sekolahAktif && !empty($sekolahAktif->lintang) && !empty($sekolahAk
                             <?= !empty($sekolahAktif->updated_at) ? html_escape(date('d/m/Y H:i', strtotime($sekolahAktif->updated_at))) : '-'; ?>
                         </strong>
                     </span>
-                    <button type="button" @click="bukaModalEdit(<?= $sekolahAktif->id; ?>)" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition cursor-pointer">
-                        <i class="fa-solid fa-pen-to-square"></i> Ubah Profil Sekolah
-                    </button>
+                    <?php if ($can_manage_sekolah): ?>
+                        <button type="button" @click="bukaModalEdit(<?= $sekolahAktif->id; ?>)" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition cursor-pointer">
+                            <i class="fa-solid fa-pen-to-square"></i> Ubah Profil Sekolah
+                        </button>
+                    <?php endif; ?>
                 </div>
 
             <?php else: ?>
                 <div class="p-10 text-center space-y-3">
                     <p class="text-gray-500 dark:text-gray-400">Belum ada data sekolah yang tersimpan.</p>
-                    <button type="button" @click="bukaModalTambah()" class="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">
-                        <i class="fa-solid fa-plus mr-1.5"></i> Tambah Data Sekolah
-                    </button>
+                    <?php if ($can_manage_sekolah): ?>
+                        <button type="button" @click="bukaModalTambah()" class="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">
+                            <i class="fa-solid fa-plus mr-1.5"></i> Tambah Data Sekolah
+                        </button>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
         </div>

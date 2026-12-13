@@ -1,3 +1,9 @@
+<?php
+$role_bersih = strtolower(trim((string) ($role ?? $this->session->userdata('role'))));
+$is_staf     = ($role_bersih === 'staf');
+$is_admin    = ($role_bersih === 'administrator');
+?>
+
 <!-- Load CSS & JS DataTables + SweetAlert2 -->
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
 <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
@@ -72,20 +78,22 @@
         </button>
         <div class="h-5 w-[1px] bg-gray-300 dark:bg-gray-600 mx-1"></div>
 
-        <!-- Tombol Tambah -->
-        <button @click="openModalTambah()" class="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded shadow-sm flex items-center gap-1.5 transition">
-            <i class="fa-solid fa-plus"></i> Tambah
-        </button>
+        <?php if (!$is_staf): ?>
+            <!-- Tombol Tambah -->
+            <button @click="openModalTambah()" class="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded shadow-sm flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-plus"></i> Tambah
+            </button>
 
-        <!-- Tombol Ubah (Edit berdasarkan checkbox yang dipilih) -->
-        <button @click="editDataSelected()" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded shadow-sm flex items-center gap-1.5 transition">
-            <i class="fa-solid fa-pen"></i> Ubah
-        </button>
+            <!-- Tombol Ubah (Edit berdasarkan checkbox yang dipilih) -->
+            <button @click="editDataSelected()" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded shadow-sm flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-pen"></i> Ubah
+            </button>
 
-        <!-- Tombol Hapus -->
-        <button @click="hapusSelected()" class="px-3 py-1.5 bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold rounded shadow-sm flex items-center gap-1.5 transition">
-            <i class="fa-solid fa-trash"></i> Hapus
-        </button>
+            <!-- Tombol Hapus -->
+            <button @click="hapusSelected()" class="px-3 py-1.5 bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold rounded shadow-sm flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-trash"></i> Hapus
+            </button>
+        <?php endif; ?>
 
         <!-- Tombol Anggota Rombel -->
         <button @click="bukaAnggotaRombel()" class="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded shadow-sm flex items-center gap-1.5 transition">

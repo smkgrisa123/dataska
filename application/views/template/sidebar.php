@@ -1,6 +1,9 @@
 <?php
 $role          = $this->session->userdata('role');
-$is_wali_kelas = $this->session->userdata('is_wali_kelas');
+$role_bersih   = strtolower(trim((string) $role));
+$is_wali_kelas = (bool) $this->session->userdata('is_wali_kelas');
+$is_staf       = ($role_bersih === 'staf');
+$is_admin      = ($role_bersih === 'administrator');
 
 // Tentukan arah URL Dashboard langsung ke dashboard utama
 $dashboard_url = base_url('dashboard');
@@ -50,9 +53,7 @@ $dashboard_url = base_url('dashboard');
         <!-- ========================================== -->
         <!-- MENU KHUSUS ADMINISTRATOR                  -->
         <!-- ========================================== -->
-        <?php if ($role === 'administrator') : ?>
-
-
+        <?php if ($is_admin || $is_staf || $is_wali_kelas || $role_bersih === 'wali_kelas') : ?>
             <div x-data="{ openSekolah: false, openRinci: false }">
                 <button type="button" @click="openSekolah = !openSekolah" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors cursor-pointer">
                     <div class="flex items-center">
@@ -63,61 +64,65 @@ $dashboard_url = base_url('dashboard');
                 </button>
 
                 <div x-show="openSekolah && sidebarOpen" x-cloak x-transition class="pl-9 pr-2 py-1 space-y-1">
-                    <!-- Menu Sekolah -->
+                    <!-- Submenu Sekolah: bisa dilihat Admin, Staf, dan Wali Kelas -->
                     <a href="<?= base_url('sekolah'); ?>" class="flex items-center px-4 py-2.5 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == '') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
                         <i class="fa-solid fa-id-card w-5 text-center mr-2"></i>
                         <span>Sekolah</span>
                     </a>
 
-                    <!-- Dropdown Data Rinci di dalam Data Sekolah -->
-                    <button type="button" @click="openRinci = !openRinci" class="w-full flex items-center justify-between px-4 py-2.5 text-xs font-medium rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors cursor-pointer">
-                        <div class="flex items-center">
-                            <i class="fa-solid fa-table-cells-large w-5 text-center mr-2"></i>
-                            <span>Data Rinci</span>
-                        </div>
-                        <i class="fa-solid fa-chevron-down text-[11px] transition-transform duration-200" :class="{ 'rotate-180': openRinci }"></i>
-                    </button>
+                    <!-- Dropdown Data Rinci: HANYA untuk Administrator -->
+                    <?php if ($is_admin) : ?>
+                        <button type="button" @click="openRinci = !openRinci" class="w-full flex items-center justify-between px-4 py-2.5 text-xs font-medium rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors cursor-pointer">
+                            <div class="flex items-center">
+                                <i class="fa-solid fa-table-cells-large w-5 text-center mr-2"></i>
+                                <span>Data Rinci</span>
+                            </div>
+                            <i class="fa-solid fa-chevron-down text-[11px] transition-transform duration-200" :class="{ 'rotate-180': openRinci }"></i>
+                        </button>
 
-                    <div x-show="openRinci && sidebarOpen" x-cloak x-transition class="pl-5 pr-1 py-1 space-y-1">
-                        <a href="<?= base_url('sekolah/rinci/periodik'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'periodik') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
-                            <i class="fa-solid fa-rotate w-5 text-center mr-2"></i>
-                            <span>Data Periodik</span>
-                        </a>
-                        <a href="<?= base_url('sekolah/rinci/listrik'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'listrik') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
-                            <i class="fa-solid fa-bolt w-5 text-center mr-2"></i>
-                            <span>Listrik</span>
-                        </a>
-                        <a href="<?= base_url('sekolah/rinci/internet'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'internet') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
-                            <i class="fa-solid fa-wifi w-5 text-center mr-2"></i>
-                            <span>Internet</span>
-                        </a>
-                        <a href="<?= base_url('sekolah/rinci/sanitasi'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'sanitasi') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
-                            <i class="fa-solid fa-faucet-drip w-5 text-center mr-2"></i>
-                            <span>Sanitasi</span>
-                        </a>
-                        <a href="<?= base_url('sekolah/rinci/dinamis'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'dinamis') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
-                            <i class="fa-solid fa-pen-ruler w-5 text-center mr-2"></i>
-                            <span>Data Dinamis</span>
-                        </a>
-                        <a href="<?= base_url('sekolah/rinci/kepanitiaan'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'kepanitiaan') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
-                            <i class="fa-solid fa-users-gear w-5 text-center mr-2"></i>
-                            <span>Kepanitiaan Sekolah</span>
-                        </a>
-                        <a href="<?= base_url('sekolah/rinci/blockgrant'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'blockgrant') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
-                            <i class="fa-solid fa-hand-holding-dollar w-5 text-center mr-2"></i>
-                            <span>Blockgrant</span>
-                        </a>
-                        <a href="<?= base_url('sekolah/rinci/layanan-khusus'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'layanan-khusus') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
-                            <i class="fa-solid fa-universal-access w-5 text-center mr-2"></i>
-                            <span>Layanan Khusus</span>
-                        </a>
-                        <a href="<?= base_url('sekolah/rinci/program'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'program') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
-                            <i class="fa-solid fa-layer-group w-5 text-center mr-2"></i>
-                            <span>Program</span>
-                        </a>
-                    </div>
+                        <div x-show="openRinci && sidebarOpen" x-cloak x-transition class="pl-5 pr-1 py-1 space-y-1">
+                            <a href="<?= base_url('sekolah/rinci/periodik'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'periodik') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
+                                <i class="fa-solid fa-rotate w-5 text-center mr-2"></i>
+                                <span>Data Periodik</span>
+                            </a>
+                            <a href="<?= base_url('sekolah/rinci/listrik'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'listrik') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
+                                <i class="fa-solid fa-bolt w-5 text-center mr-2"></i>
+                                <span>Listrik</span>
+                            </a>
+                            <a href="<?= base_url('sekolah/rinci/internet'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'internet') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
+                                <i class="fa-solid fa-wifi w-5 text-center mr-2"></i>
+                                <span>Internet</span>
+                            </a>
+                            <a href="<?= base_url('sekolah/rinci/sanitasi'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'sanitasi') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
+                                <i class="fa-solid fa-faucet-drip w-5 text-center mr-2"></i>
+                                <span>Sanitasi</span>
+                            </a>
+                            <a href="<?= base_url('sekolah/rinci/dinamis'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'dinamis') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
+                                <i class="fa-solid fa-pen-ruler w-5 text-center mr-2"></i>
+                                <span>Data Dinamis</span>
+                            </a>
+                            <a href="<?= base_url('sekolah/rinci/kepanitiaan'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'kepanitiaan') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
+                                <i class="fa-solid fa-users-gear w-5 text-center mr-2"></i>
+                                <span>Kepanitiaan Sekolah</span>
+                            </a>
+                            <a href="<?= base_url('sekolah/rinci/blockgrant'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'blockgrant') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
+                                <i class="fa-solid fa-hand-holding-dollar w-5 text-center mr-2"></i>
+                                <span>Blockgrant</span>
+                            </a>
+                            <a href="<?= base_url('sekolah/rinci/layanan-khusus'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'layanan-khusus') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
+                                <i class="fa-solid fa-universal-access w-5 text-center mr-2"></i>
+                                <span>Layanan Khusus</span>
+                            </a>
+                            <a href="<?= base_url('sekolah/rinci/program'); ?>" class="flex items-center px-3.5 py-2 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'sekolah' && $this->uri->segment(2) == 'rinci' && $this->uri->segment(3) == 'program') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
+                                <i class="fa-solid fa-layer-group w-5 text-center mr-2"></i>
+                                <span>Program</span>
+                            </a>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
+        <?php endif; ?>
+        <?php if ($is_admin) : ?>
             <!-- 1. DATA MASTER (Dropdown) -->
             <div x-data="{ openMaster: false }">
                 <button @click="openMaster = !openMaster" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors">
@@ -194,8 +199,8 @@ $dashboard_url = base_url('dashboard');
                     <a href="<?= site_url('mapel'); ?>" class="block px-3 py-2 text-xs rounded-lg transition-colors <?= $seg1 == 'mapel' ? 'bg-emerald-600 text-white font-semibold' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/40'; ?>">Mapel</a>
                 </div>
             </div>
-
-
+        <?php endif; ?>
+        <?php if ($is_admin || $is_staf) : ?>
             <!-- 2. GURU (Dropdown) -->
             <div x-data="{ openGuru: false }">
                 <button @click="openGuru = !openGuru" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors">
@@ -205,18 +210,21 @@ $dashboard_url = base_url('dashboard');
                     </div>
                     <i x-show="sidebarOpen" x-cloak class="fa-solid fa-chevron-down text-xs transition-transform duration-200" :class="{ 'rotate-180': openGuru }"></i>
                 </button>
+
                 <div x-show="openGuru && sidebarOpen" x-cloak x-transition class="pl-9 pr-2 py-1 space-y-1">
                     <a href="<?= site_url('guru'); ?>" class="block px-3 py-2 text-xs rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/40">PTK</a>
-                    <a href="#" class="block px-3 py-2 text-xs rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/40">Tendik</a>
+                    <?php if (!$is_staf) : ?>
+                        <a href="#" class="block px-3 py-2 text-xs rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/40">Tendik</a>
+                    <?php endif; ?>
                 </div>
             </div>
-
         <?php endif; ?>
+
 
         <!-- ========================================== -->
         <!-- MENU SISWA (Tampil untuk Admin & Wali Kelas)-->
         <!-- ========================================== -->
-        <?php if ($role === 'administrator' || $is_wali_kelas || $role === 'wali_kelas') : ?>
+        <?php if ($is_admin || $is_staf || $is_wali_kelas || $role_bersih === 'wali_kelas') : ?>
             <div x-data="{ openSiswa: false }">
                 <!-- Tombol Utama Siswa -->
                 <button @click="openSiswa = !openSiswa" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors">
@@ -235,7 +243,7 @@ $dashboard_url = base_url('dashboard');
                     </a>
 
                     <!-- Submenu khusus admin -->
-                    <?php if ($role === 'administrator') : ?>
+                    <?php if ($is_admin || $is_staf) : ?>
                         <a href="<?= base_url('siswa/keluar') ?>" class="flex items-center px-3 py-2.5 pl-11 rounded-lg text-xs font-medium no-underline hover:no-underline transition-colors text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50">
                             <i class="fa-solid fa-circle text-[6px] w-6 text-center shrink-0"></i>
                             <span class="ml-1 whitespace-nowrap">PD Keluar</span>
@@ -252,7 +260,7 @@ $dashboard_url = base_url('dashboard');
         <!-- ========================================== -->
         <!-- LANJUTAN MENU KHUSUS ADMINISTRATOR         -->
         <!-- ========================================== -->
-        <?php if ($role === 'administrator') : ?>
+        <?php if ($is_admin || $is_staf) : ?>
             <div>
                 <a href="<?= base_url('rombel'); ?>" class="flex items-center px-3 py-2.5 rounded-lg transition-colors <?= $this->uri->segment(1) == 'rombel' ? 'bg-emerald-600 text-white font-semibold' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
                     <div class="flex items-center">
@@ -261,7 +269,8 @@ $dashboard_url = base_url('dashboard');
                     </div>
                 </a>
             </div>
-
+        <?php endif; ?>
+        <?php if ($role === 'administrator') : ?>
             <a href="<?= site_url('kenaikanKelas'); ?>"
                 class="flex items-center px-3 py-2.5 rounded-lg transition-colors <?= ($this->uri->segment(1) == 'kenaikanKelas') ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-semibold' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'; ?>"
                 title="Kenaikan Kelas">

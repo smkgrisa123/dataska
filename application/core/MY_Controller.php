@@ -15,15 +15,15 @@ class MY_Controller extends CI_Controller
         }
 
         // Ambil data role dan status wali kelas dari session
-        $role          = $this->session->userdata('role');
-        $is_wali_kelas = $this->session->userdata('is_wali_kelas');
+        $role          = strtolower(trim((string) $this->session->userdata('role')));
+        $is_wali_kelas = (bool) $this->session->userdata('is_wali_kelas');
 
-        // IZINKAN jika dia Administrator ATAU seorang Wali Kelas
-        if ($role === 'administrator' || $is_wali_kelas || $role === 'wali_kelas') {
+        // IZINKAN jika Administrator, Staf, atau Wali Kelas
+        if ($role === 'administrator' || $role === 'staf' || $is_wali_kelas || $role === 'wali_kelas') {
             return; // Loloskan akses
         }
 
-        // Jika bukan keduanya (misal: role lain yang tidak berhak), tolak akses
+        // Jika bukan role yang diizinkan, tolak akses
         $this->session->set_flashdata('error', 'Akses ditolak! Anda tidak memiliki hak akses ke halaman tersebut.');
         redirect('akses');
     }

@@ -44,65 +44,77 @@ class Auth extends CI_Controller
                     return;
                 }
 
+                $role_bersih = strtolower(trim((string) $user->role));
+                $is_staf     = ($role_bersih === 'staf');
+
                 // =====================================================================
-                // CARI ID GTK / GURU YANG SESUAI DENGAN USER LOGIN
+                // CARI ID GTK / GURU HANYA JIKA BUKAN STAF (STAF BUKAN GURU/WALI KELAS)
                 // =====================================================================
-                $gtk_ids = [];
-
-                if ($this->db->field_exists('guru_id', 'users') && !empty($user->guru_id)) {
-                    $gtk_ids[] = (int) $user->guru_id;
-                } elseif ($this->db->field_exists('id_gtk', 'users') && !empty($user->id_gtk)) {
-                    $gtk_ids[] = (int) $user->id_gtk;
-                }
-                $nama_asli    = strtolower(preg_replace('/\s+/', ' ', trim((string) $user->nama)));
-                $nama_tanpa_w = preg_replace('/w$/i', '', $nama_asli);
-                $user_asli    = strtolower(trim((string) $user->username));
-                $fields_guru  = $this->db->list_fields('guru');
-
-                $this->db->select('id');
-                $this->db->from('guru');
-                $this->db->group_start();
-
-                foreach (['nama_lengkap', 'nama', 'nama_ptk', 'nama_guru', 'gelar_nama', 'nama_wajib_pajak'] as $col_nama) {
-                    if (in_array($col_nama, $fields_guru, true)) {
-                        if ($nama_asli !== '') {
-                            $this->db->or_where("LOWER(TRIM($col_nama))", $nama_asli);
-                            $this->db->or_like("LOWER($col_nama)", $nama_asli, 'both');
-                        }
-                        if ($nama_tanpa_w !== '' && $nama_tanpa_w !== $nama_asli) {
-                            $this->db->or_like("LOWER($col_nama)", $nama_tanpa_w, 'both');
-                        }
-                    }
-                }
-
-                foreach (['nik', 'nuptk', 'nip', 'username', 'email'] as $col_id) {
-                    if (in_array($col_id, $fields_guru, true) && $user_asli !== '') {
-                        $this->db->or_where("LOWER(TRIM($col_id))", $user_asli);
-                    }
-                }
-
-                $this->db->group_end();
-                $gurus = $this->db->get()->result();
-
-                $gtk_ids = array_values(array_unique(array_filter($gtk_ids)));
-                // =====================================================================
-                // AMBIL SEMUA ROMBEL YANG DITUGASKAN KEPADA GTK TERSEBUT
-                // =====================================================================
+                $gtk_ids    = [];
                 $rombel_ids = [];
-                if (!empty($gtk_ids) && $this->db->table_exists('rombel') && $this->db->field_exists('id_gtk', 'rombel')) {
-                    $rows_rombel = $this->db->select('id')
-                        ->from('rombel')
-                        ->where_in('id_gtk', $gtk_ids)
-                        ->get()
-                        ->result();
 
-                    foreach ($rows_rombel as $r) {
-                        $rombel_ids[] = (int) $r->id;
+                if (!$is_staf) {
+                    if ($this->db->field_exists('guru_id', 'users') && !empty($user->guru_id)) {
+                        $gtk_ids[] = (int) $user->guru_id;
+                    } elseif ($this->db->field_exists('id_gtk', 'users') && !empty($user->id_gtk)) {
+                        $gtk_ids[] = (int) $user->id_gtk;
                     }
+
+                    $nama_asli    = strtolower(preg_replace('/\s+/', ' ', trim((string) $user->nama)));
+                    $nama_tanpa_w = preg_replace('/w$/i', '', $nama_asli);
+                    $user_asli    = strtolower(trim((string) $user->username));
+                    $fields_guru  = $this->db->list_fields('guru');
+
+                    $this->db->select('id');
+                    $this->db->from('guru');
+                    $this->db->group_start();
+
+                    foreach (['nama_lengkap', 'nama', 'nama_ptk', 'nama_guru', 'gelar_nama', 'nama_wajib_pajak'] as $col_nama) {
+                        if (in_array($col_nama, $fields_guru, true)) {
+                            if ($nama_asli !== '') {
+                                $this->db->or_where("LOWER(TRIM($col_nama))", $nama_asli);
+                                $this->db->or_like("LOWER($col_nama)", $nama_asli, 'both');
+                            }
+                            if ($nama_tanpa_w !== '' && $nama_tanpa_w !== $nama_asli) {
+                                $this->db->or_like("LOWER($col_nama)", $nama_tanpa_w, 'both');
+                            }
+                        }
+                    }
+
+                    foreach (['nik', 'nuptk', 'nip', 'username', 'email'] as $col_id) {
+                        if (in_array($col_id, $fields_guru, true) && $user_asli !== '') {
+                            $this->db->or_where("LOWER(TRIM($col_id))", $user_asli);
+                        }
+                    }
+
+                    $this->db->group_end();
+                    $gurus = $this->db->get()->result();
+
+                    foreach ($gurus as $g) {
+                        $gtk_ids[] = (int) $g->id;
+                    }
+
+                    $gtk_ids = array_values(array_unique(array_filter($gtk_ids)));
+
+                    // =====================================================================
+                    // AMBIL SEMUA ROMBEL YANG DITUGASKAN KEPADA GTK TERSEBUT
+                    // =====================================================================
+                    if (!empty($gtk_ids) && $this->db->table_exists('rombel') && $this->db->field_exists('id_gtk', 'rombel')) {
+                        $rows_rombel = $this->db->select('id')
+                            ->from('rombel')
+                            ->where_in('id_gtk', $gtk_ids)
+                            ->get()
+                            ->result();
+
+                        foreach ($rows_rombel as $r) {
+                            $rombel_ids[] = (int) $r->id;
+                        }
+                    }
+
+                    $rombel_ids = array_values(array_unique($rombel_ids));
                 }
 
-                $rombel_ids     = array_values(array_unique($rombel_ids));
-                $is_wali_kelas  = (strtolower((string) $user->role) === 'wali_kelas') || !empty($rombel_ids);
+                $is_wali_kelas  = !$is_staf && (($role_bersih === 'wali_kelas') || !empty($rombel_ids));
                 $rombel_id_wali = !empty($rombel_ids) ? $rombel_ids[0] : null;
                 $primary_gtk_id = !empty($gtk_ids) ? $gtk_ids[0] : null;
 
@@ -135,7 +147,9 @@ class Auth extends CI_Controller
 
     private function _redirect_by_role($role, $is_wali_kelas = false)
     {
-        if ($role === 'administrator' || $role === 'wali_kelas' || $is_wali_kelas) {
+        $role_bersih = strtolower(trim((string) $role));
+
+        if ($role_bersih === 'administrator' || $role_bersih === 'staf' || $role_bersih === 'wali_kelas' || $is_wali_kelas) {
             redirect('dashboard');
         } else {
             redirect('akses');

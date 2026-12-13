@@ -1,3 +1,9 @@
+<?php
+$role_bersih = strtolower(trim((string) ($role ?? $this->session->userdata('role'))));
+$is_staf     = ($role_bersih === 'staf');
+$is_admin    = ($role_bersih === 'administrator');
+?>
+
 <!-- Load CDN Pendukung (DataTables Tailwind & SweetAlert2) jika belum ada di layout utama -->
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.tailwindcss.min.css">
 <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
@@ -40,10 +46,13 @@
 
         <!-- Kelompok Tombol Aksi di Bagian Bawah -->
         <div class="flex flex-wrap items-center gap-2">
+
             <!-- Tombol Tambah -->
-            <button @click="openModalTambah()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
-                <i class="fa-solid fa-user-plus mr-2"></i>Tambah
-            </button>
+            <?php if (!$is_staf) : ?>
+                <button @click="openModalTambah()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
+                    <i class="fa-solid fa-user-plus mr-2"></i>Tambah
+                </button>
+            <?php endif; ?>
 
             <!-- Tombol Ubah -->
             <button :disabled="selectedIds.length !== 1"
@@ -54,36 +63,46 @@
             </button>
 
             <!-- Tombol Hapus -->
-            <button :disabled="selectedIds.length === 0"
-                @click="hapusData()"
-                :class="selectedIds.length > 0 ? 'bg-rose-500 hover:bg-rose-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
-                class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
-                <i class="fa-solid fa-trash-can mr-2"></i> Hapus
-            </button>
+            <?php if (!$is_staf) : ?>
+                <button :disabled="selectedIds.length === 0"
+                    @click="hapusData()"
+                    :class="selectedIds.length > 0 ? 'bg-rose-500 hover:bg-rose-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
+                    class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
+                    <i class="fa-solid fa-trash-can mr-2"></i> Hapus
+                </button>
+            <?php endif; ?>
 
             <!-- Tombol Validasi -->
-            <button :disabled="selectedIds.length === 0"
-                @click="validasiData()"
-                :class="selectedIds.length > 0 ? 'bg-sky-500 hover:bg-sky-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
-                class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
-                <i class="fa-solid fa-circle-check mr-2"></i> Validasi
-            </button>
+            <?php if (!$is_staf) : ?>
+                <button :disabled="selectedIds.length === 0"
+                    @click="validasiData()"
+                    :class="selectedIds.length > 0 ? 'bg-sky-500 hover:bg-sky-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
+                    class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
+                    <i class="fa-solid fa-circle-check mr-2"></i> Validasi
+                </button>
+            <?php endif; ?>
+
 
             <!-- Tombol Penugasan (Aktif jika 1 data dipilih) -->
-            <button :disabled="selectedIds.length !== 1"
-                @click="penugasanData()"
-                :class="selectedIds.length === 1 ? 'bg-gray-600 hover:bg-gray-700 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
-                class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
-                <i class="fa-solid fa-user-shield mr-2"></i> Penugasan
-            </button>
+            <?php if (!$is_staf) : ?>
+                <button :disabled="selectedIds.length !== 1"
+                    @click="penugasanData()"
+                    :class="selectedIds.length === 1 ? 'bg-gray-600 hover:bg-gray-700 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
+                    class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
+                    <i class="fa-solid fa-user-shield mr-2"></i> Penugasan
+                </button>
+            <?php endif; ?>
+
 
             <!-- Tombol Profil Guru (Aktif jika 1 data dipilih) -->
-            <button :disabled="selectedIds.length !== 1"
-                @click="profilGuru()"
-                :class="selectedIds.length === 1 ? 'bg-slate-700 hover:bg-slate-800 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
-                class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
-                <i class="fa-solid fa-user mr-2"></i> Profil Guru
-            </button>
+            <?php if (!$is_staf) : ?>
+                <button :disabled="selectedIds.length !== 1"
+                    @click="profilGuru()"
+                    :class="selectedIds.length === 1 ? 'bg-slate-700 hover:bg-slate-800 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
+                    class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
+                    <i class="fa-solid fa-user mr-2"></i> Profil Guru
+                </button>
+            <?php endif; ?>
         </div>
 
     </div>

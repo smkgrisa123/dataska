@@ -1,3 +1,8 @@
+<?php
+$role_bersih = strtolower(trim((string) ($role ?? $this->session->userdata('role'))));
+$is_staf     = ($role_bersih === 'staf');
+$is_admin    = ($role_bersih === 'administrator');
+?>
 <!-- Load CSS & JS DataTables + SweetAlert2 -->
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
 <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
@@ -67,14 +72,16 @@
     </div>
 
     <!-- Tombol Masukkan Siswa Terpilih -->
-    <div class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col md:flex-row justify-between items-center gap-3">
-        <div class="text-xs text-gray-500 dark:text-gray-400">
-            * Centang data siswa mentah di bawah, lalu klik tombol untuk memasukkan mereka sekaligus ke rombel ini.
+    <?php if (!$is_staf): ?>
+        <div class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col md:flex-row justify-between items-center gap-3">
+            <div class="text-xs text-gray-500 dark:text-gray-400">
+                * Centang data siswa mentah di bawah, lalu klik tombol untuk memasukkan mereka sekaligus ke rombel ini.
+            </div>
+            <button @click="submitPilihSiswa()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-circle-plus"></i> Masukkan Siswa Terpilih ke Rombel
+            </button>
         </div>
-        <button @click="submitPilihSiswa()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1.5 transition">
-            <i class="fa-solid fa-circle-plus"></i> Masukkan Siswa Terpilih ke Rombel
-        </button>
-    </div>
+    <?php endif; ?>
 
     <!-- TABEL 1: Daftar Siswa yang Belum Punya Rombel (Data Mentah) -->
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-5">
@@ -127,7 +134,9 @@
                         <th class="py-3 px-3 w-10">No</th>
                         <th class="py-3 px-3">Nama Siswa</th>
                         <th class="py-3 px-3">Jenis Kelamin</th>
-                        <th class="py-3 px-3 text-center">Aksi</th>
+                        <?php if (!$is_staf): ?>
+                            <th class="py-3 px-3 text-center">Aksi</th>
+                        <?php endif; ?>
                     </tr>
                 </thead>
                 <tbody class="text-xs text-gray-700 dark:text-gray-200">
@@ -138,14 +147,16 @@
                             <td class="py-3 px-3"><?= $no++; ?></td>
                             <td class="py-3 px-3 font-semibold"><?= $nama_sr; ?></td>
                             <td class="py-3 px-3"><?= !empty($sr->jk) ? $sr->jk : '-'; ?></td>
-                            <td class="py-3 px-3 text-center">
-                                <!-- Menggunakan SweetAlert konfirmasi langsung yang akurat mengambil data $sr -->
-                                <button type="button"
-                                    onclick="konfirmasiKeluarga(<?= $sr->id; ?>, '<?= addslashes($nama_sr); ?>')"
-                                    class="px-2.5 py-1 bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-semibold rounded shadow transition">
-                                    Keluarkan
-                                </button>
-                            </td>
+                            <?php if (!$is_staf): ?>
+                                <td class="py-3 px-3 text-center">
+                                    <!-- Menggunakan SweetAlert konfirmasi langsung yang akurat mengambil data $sr -->
+                                    <button type="button"
+                                        onclick="konfirmasiKeluarga(<?= $sr->id; ?>, '<?= addslashes($nama_sr); ?>')"
+                                        class="px-2.5 py-1 bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-semibold rounded shadow transition">
+                                        Keluarkan
+                                    </button>
+                                </td>
+                            <?php endif; ?>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
