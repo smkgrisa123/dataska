@@ -489,7 +489,7 @@
         <section class="form-panel">
             <div class="form-wrap">
                 <div class="mini-brand"><span>▦</span> PORTAL DATA SEKOLAH</div>
-                <h2>Selamat Datang</h2>
+                <h2>Selamat Datang di login aplikasi</h2>
                 <p class="intro">Silakan masuk untuk mengakses sistem Data Sekolah Terintegrasi.</p>
 
                 <!-- Form Login -->
