@@ -31,7 +31,10 @@
         <div class="flex flex-wrap items-center gap-2">
 
             <!-- Tombol Tambah & Import HANYA untuk Admin/Staff -->
-            <?php if ($this->session->userdata('role') !== 'wali_kelas'): ?>
+            <?php
+            $role_aktif = strtolower(trim((string) ($role ?? $this->session->userdata('role'))));
+            if ($role_aktif !== 'wali_kelas' && $role_aktif !== 'staf'):
+            ?>
                 <!-- Tombol Tambah (Memicu Modal) -->
                 <button @click="openModalTambah()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
                     <i class="fa-solid fa-user-plus mr-2"></i>Tambah
@@ -54,8 +57,10 @@
                 <i class="fa-solid fa-pen-to-square mr-2"></i> Ubah
             </button>
 
-            <!-- Tombol Ubah, Hapus, Validasi, & Cetak PDF HANYA untuk Admin/Staff -->
-            <?php if ($this->session->userdata('role') !== 'wali_kelas'): ?>
+            <?php
+            $role_aktif = strtolower(trim((string) ($role ?? $this->session->userdata('role'))));
+            if ($role_aktif !== 'wali_kelas' && $role_aktif !== 'staf'):
+            ?>
                 <!-- Tombol Ubah -->
 
                 <!-- Tombol Hapus -->
@@ -73,8 +78,6 @@
                     class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
                     <i class="fa-solid fa-circle-check mr-2"></i> Validasi
                 </button>
-
-
             <?php endif; ?>
             <!-- Tombol Cetak PDF -->
             <button :disabled="selectedIds.length === 0"

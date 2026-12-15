@@ -1,5 +1,10 @@
 <?php
-$is_wali_kelas = ($this->session->userdata('role') === 'wali_kelas');
+$role_bersih   = strtolower(trim((string) ($role ?? $this->session->userdata('role'))));
+$is_wali_kelas = ($role_bersih === 'wali_kelas');
+$is_staf       = ($role_bersih === 'staf');
+
+// Khusus field yang dilarang diedit oleh staf (tapi wali_kelas juga tetap terkunci)
+$kunci_staf_dan_wali = ($is_wali_kelas || $is_staf);
 ?>
 
 <div class="p-4 sm:p-6 space-y-6 pb-24 overflow-y-auto"
@@ -216,8 +221,8 @@ $is_wali_kelas = ($this->session->userdata('role') === 'wali_kelas');
                         <div>
                             <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Nama Lengkap</label>
                             <input type="text" name="nama" value="<?= htmlspecialchars($siswa->nama); ?>"
-                                <?= $is_wali_kelas ? 'disabled' : ''; ?>
-                                autocomplete="off" class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-primary-500 outline-none" required>
+                                <?= $kunci_staf_dan_wali ? 'disabled' : ''; ?>
+                                autocomplete="off" class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-primary-500 outline-none disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed" required>
                         </div>
 
                         <!-- Nama Panggilan -->
@@ -232,7 +237,7 @@ $is_wali_kelas = ($this->session->userdata('role') === 'wali_kelas');
                         <div>
                             <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">NISN</label>
                             <input type="text" name="nisn" value="<?= htmlspecialchars($siswa->nisn ?? ''); ?>"
-                                <?= $is_wali_kelas ? 'disabled' : ''; ?>
+                                <?= $kunci_staf_dan_wali ? 'disabled' : ''; ?>
                                 autocomplete="off" class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-primary-500 outline-none">
                         </div>
 
@@ -253,7 +258,7 @@ $is_wali_kelas = ($this->session->userdata('role') === 'wali_kelas');
                                 @input="nik = nik.replace(/[^0-9]/g, '')"
                                 maxlength="16"
                                 autocomplete="off"
-                                <?= $is_wali_kelas ? 'disabled' : ''; ?>
+                                <?= $kunci_staf_dan_wali ? 'disabled' : ''; ?>
                                 class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-primary-500 outline-none transition-colors disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed"
                                 :class="nik.length > 0 && nik.length < 16 ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-600'"
                                 placeholder="16 digit NIK">
@@ -269,7 +274,7 @@ $is_wali_kelas = ($this->session->userdata('role') === 'wali_kelas');
                         <!-- Jenis Kelamin -->
                         <div>
                             <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Jenis Kelamin</label>
-                            <select name="jk" <?= $is_wali_kelas ? 'disabled' : ''; ?> class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-primary-500 outline-none disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed">
+                            <select name="jk" <?= $kunci_staf_dan_wali ? 'disabled' : ''; ?> class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-primary-500 outline-none disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed">
                                 <option value="L" <?= ($siswa->jk == 'L') ? 'selected' : ''; ?>>Laki-laki</option>
                                 <option value="P" <?= ($siswa->jk == 'P') ? 'selected' : ''; ?>>Perempuan</option>
                             </select>
@@ -279,7 +284,7 @@ $is_wali_kelas = ($this->session->userdata('role') === 'wali_kelas');
                         <div>
                             <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Tempat Lahir</label>
                             <input type="text" name="tempat_lahir" value="<?= htmlspecialchars($siswa->tempat_lahir ?? ''); ?>"
-                                <?= $is_wali_kelas ? 'disabled' : ''; ?>
+                                <?= $kunci_staf_dan_wali ? 'disabled' : ''; ?>
                                 autocomplete="off" class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-primary-500 outline-none">
                         </div>
 
@@ -287,7 +292,7 @@ $is_wali_kelas = ($this->session->userdata('role') === 'wali_kelas');
                         <div>
                             <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Tanggal Lahir</label>
                             <input type="date" name="tanggal_lahir" value="<?= $siswa->tanggal_lahir; ?>"
-                                <?= $is_wali_kelas ? 'disabled' : ''; ?>
+                                <?= $kunci_staf_dan_wali ? 'disabled' : ''; ?>
                                 class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-primary-500 outline-none">
                         </div>
 
@@ -327,7 +332,7 @@ $is_wali_kelas = ($this->session->userdata('role') === 'wali_kelas');
                         <!-- Agama -->
                         <div>
                             <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Agama</label>
-                            <select name="agama" <?= $is_wali_kelas ? 'disabled' : ''; ?> class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-primary-500 outline-none disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed">
+                            <select name="agama" <?= $kunci_staf_dan_wali ? 'disabled' : ''; ?> class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-primary-500 outline-none disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed">
                                 <option value="">-- Pilih Agama --</option>
                                 <?php $list_agama = ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu']; ?>
                                 <?php foreach ($list_agama as $ag): ?>
@@ -835,7 +840,7 @@ $is_wali_kelas = ($this->session->userdata('role') === 'wali_kelas');
                             <div>
                                 <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Nama Ibu</label>
                                 <input type="text" name="ibu_nama" value="<?= htmlspecialchars($siswa->ibu_nama ?? ''); ?>"
-                                    <?= $is_wali_kelas ? 'disabled' : ''; ?>
+                                    <?= $kunci_staf_dan_wali ? 'disabled' : ''; ?>
                                     autocomplete="off" class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed">
                             </div>
 
@@ -1589,7 +1594,7 @@ $is_wali_kelas = ($this->session->userdata('role') === 'wali_kelas');
                                 <button type="button" @click="subReg = 'masuk'" :class="subReg === 'masuk' ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-white shadow-sm' : 'text-gray-600 dark:text-gray-400'" class="px-4 py-2 rounded-lg transition-all flex items-center gap-1.5">
                                     <i class="fa-solid fa-right-to-bracket"></i> Registrasi Masuk
                                 </button>
-                                <?php if (!$is_wali_kelas): ?>
+                                <?php if (!$is_wali_kelas && !$is_staf): ?>
                                     <button type="button" @click="subReg = 'keluar'" :class="subReg === 'keluar' ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-white shadow-sm' : 'text-gray-600 dark:text-gray-400'" class="px-4 py-2 rounded-lg transition-all flex items-center gap-1.5">
                                         <i class="fa-solid fa-right-from-bracket"></i> Registrasi Keluar
                                     </button>
@@ -1601,7 +1606,7 @@ $is_wali_kelas = ($this->session->userdata('role') === 'wali_kelas');
                         <div x-show="subReg === 'masuk'" class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300">Form & Detail Registrasi Masuk</h4>
-                                <?php if (!$is_wali_kelas): ?>
+                                <?php if (!$is_wali_kelas && !$is_staf): ?>
                                     <button type="button" @click="$dispatch('open-modal-reg-masuk')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium flex items-center gap-1.5 shadow transition">
                                         <i class="fa-solid fa-pen-to-square"></i> <?= !empty($registrasi_masuk) ? 'Edit Registrasi Masuk' : 'Isi Registrasi Masuk'; ?>
                                     </button>

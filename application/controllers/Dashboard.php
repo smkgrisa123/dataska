@@ -10,6 +10,8 @@ class Dashboard extends MY_Controller
 
     public function index()
     {
+        date_default_timezone_set('Asia/Jakarta');
+
         $data['title'] = 'Dashboard - DATASKA';
 
         $role       = strtolower(trim((string) $this->session->userdata('role')));
@@ -32,6 +34,10 @@ class Dashboard extends MY_Controller
             ? 'sekolah'
             : ($this->db->table_exists('lembaga') ? 'lembaga' : null);
         $data['sekolah'] = $tabel_sekolah ? $this->db->get($tabel_sekolah)->row() : null;
+
+        // Default agar aman jika view diakses role lain
+        $data['log_staf']        = [];
+        $data['jumlah_log_baru'] = 0;
 
         if ($role === 'wali_kelas') {
             // =================================================================
@@ -105,7 +111,7 @@ class Dashboard extends MY_Controller
         } else {
             // =================================================================
             // [KHUSUS ADMINISTRATOR]
-            // Statistik seluruh siswa, PTK/Tendik, rombel & rekap semua rombel
+            // Statistik seluruh siswa, PTK/Tendik, rombel, rekap & log staf
             // =================================================================
             $data['total_siswa'] = $this->db->from('siswa')
                 ->where('status_validasi !=', 2)
@@ -139,11 +145,38 @@ class Dashboard extends MY_Controller
             $data['total_ptk_tendik'] = ($data['jumlah_ptk'] ?? 0) + ($data['jumlah_tendik'] ?? 0);
             $data['rekap_rombel']     = $this->get_rekap_rombel();
             $data['info_kelas']       = 'Administrator';
+
+            if ($this->db->table_exists('log_aktivitas_staf')) {
+                $data['log_staf'] = $this->db
+                    ->order_by('created_at', 'DESC')
+                    ->limit(20)
+                    ->get('log_aktivitas_staf')
+                    ->result();
+
+                $data['jumlah_log_baru'] = $this->db
+                    ->where('dibaca_admin', 0)
+                    ->count_all_results('log_aktivitas_staf');
+            }
         }
 
         $this->load->view('template/header', $data);
         $this->load->view('dashboard', $data);
         $this->load->view('template/footer');
+    }
+
+    public function tandai_log_dibaca()
+    {
+        $role = strtolower(trim((string) $this->session->userdata('role')));
+        if ($role !== 'administrator') {
+            redirect('dashboard');
+        }
+
+        if ($this->db->table_exists('log_aktivitas_staf')) {
+            $this->db->update('log_aktivitas_staf', ['dibaca_admin' => 1]);
+            $this->session->set_flashdata('success', 'Pemberitahuan aktivitas staf telah ditandai sudah dibaca.');
+        }
+
+        redirect('dashboard');
     }
 
     private function get_kolom_rombel_siswa()
@@ -316,8 +349,6 @@ class Dashboard extends MY_Controller
         return $res;
     }
 
-    // Jika $only_rombel_ids diisi (misal rombel wali kelas), hanya ambil rombel tersebut;
-    // jika null/kosong (Administrator), ambil seluruh rombel.
     private function get_rekap_rombel($only_rombel_ids = null)
     {
         if (!$this->db->table_exists('rombel') || !$this->db->table_exists('siswa')) {
@@ -366,5 +397,70 @@ class Dashboard extends MY_Controller
         $this->db->order_by('nama_rombel', 'ASC');
 
         return $this->db->get()->result();
+    }
+
+    private function _url_kembali()
+    {
+        $ref  = $this->input->server('HTTP_REFERER');
+        $host = $this->input->server('HTTP_HOST');
+
+        if (!empty($ref) && !empty($host)) {
+            $parsed_host = parse_url($ref, PHP_URL_HOST);
+            $parsed_port = parse_url($ref, PHP_URL_PORT);
+            $full_host   = $parsed_host . ($parsed_port ? ':' . $parsed_port : '');
+
+            if (strcasecmp($full_host, $host) === 0) {
+                return $ref;
+            }
+        }
+
+        return site_url('dashboard');
+    }
+
+    public function hapus_log($id = null)
+    {
+        $role = strtolower(trim((string) $this->session->userdata('role')));
+        if ($role !== 'administrator') {
+            show_error('Akses ditolak.', 403);
+        }
+
+        if ($this->db->table_exists('log_aktivitas_staf') && !empty($id)) {
+            $this->db->where('id', (int) $id);
+            $this->db->delete('log_aktivitas_staf');
+            $this->session->set_flashdata('success', 'Pemberitahuan berhasil dihapus.');
+        }
+
+        redirect($this->_url_kembali());
+    }
+
+    public function bersihkan_log_dibaca()
+    {
+        $role = strtolower(trim((string) $this->session->userdata('role')));
+        if ($role !== 'administrator') {
+            show_error('Akses ditolak.', 403);
+        }
+
+        if ($this->db->table_exists('log_aktivitas_staf')) {
+            $this->db->where('dibaca_admin', 1);
+            $this->db->delete('log_aktivitas_staf');
+            $this->session->set_flashdata('success', 'Pemberitahuan yang sudah dibaca berhasil dibersihkan.');
+        }
+
+        redirect($this->_url_kembali());
+    }
+
+    public function hapus_semua_log()
+    {
+        $role = strtolower(trim((string) $this->session->userdata('role')));
+        if ($role !== 'administrator') {
+            show_error('Akses ditolak.', 403);
+        }
+
+        if ($this->db->table_exists('log_aktivitas_staf')) {
+            $this->db->empty_table('log_aktivitas_staf');
+            $this->session->set_flashdata('success', 'Semua pemberitahuan berhasil dihapus.');
+        }
+
+        redirect($this->_url_kembali());
     }
 }

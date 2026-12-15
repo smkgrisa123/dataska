@@ -302,13 +302,8 @@
                             <span class="col-span-7 font-semibold text-gray-800 dark:text-gray-200"><?= html_escape($operator); ?></span>
                         </div>
 
-
                         <div class="pt-2 mt-2 border-t border-gray-100 dark:border-gray-700 space-y-2">
-
                             <div class="pt-2 mt-2 border-t border-gray-100 dark:border-gray-700 space-y-2">
-                                <!-- [DIGUNAKAN BERSAMA: WALI KELAS & ADMINISTRATOR] -->
-
-
                                 <!-- [KHUSUS ADMINISTRATOR] Disembunyikan dari dashboard wali kelas -->
                                 <?php if (!$is_wali): ?>
                                     <div class="grid grid-cols-12 gap-2">
@@ -327,7 +322,6 @@
                                         <span class="col-span-5 text-gray-500 dark:text-gray-400">Implementasi Kurikulum:</span>
                                         <span class="col-span-7 font-semibold text-gray-800 dark:text-gray-200"><?= html_escape($kurikulum); ?></span>
                                     </div>
-
                                 <?php endif; ?>
                             </div>
                         </div>

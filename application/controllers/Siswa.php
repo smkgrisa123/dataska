@@ -286,6 +286,10 @@ class Siswa extends MY_Controller
 
     public function update_pribadi($id)
     {
+        date_default_timezone_set('Asia/Jakarta');
+
+        $siswa_lama = $this->db->get_where('siswa', ['id' => $id])->row();
+
         $data = [
             'nama'                  => $this->input->post('nama'),
             'nama_panggilan'        => $this->input->post('nama_panggilan'),
@@ -410,8 +414,181 @@ class Siswa extends MY_Controller
             }
         }
 
+        $role_aktif = strtolower(trim((string) $this->session->userdata('role')));
+
+        // Cegah kolom nama tertimpa kosong jika form tidak mengirim nama
+        if ($siswa_lama && trim((string) ($data['nama'] ?? '')) === '') {
+            $data['nama'] = $siswa_lama->nama;
+        }
+
+        // Field yang terkunci (disabled/readonly) untuk staf sesuai form edit siswa
+        $field_terkunci_staf = [
+            'nama',
+            'nisn',
+            'no_induk',
+            'nik',
+            'jk',
+            'tempat_lahir',
+            'tanggal_lahir',
+            'agama',
+            'ibu_nama',
+        ];
+
+        // Jika yang mengubah adalah staf, pertahankan nilai lama pada field terkunci
+        if ($role_aktif === 'staf' && $siswa_lama) {
+            foreach ($field_terkunci_staf as $kolom_kunci) {
+                if (array_key_exists($kolom_kunci, $data) && property_exists($siswa_lama, $kolom_kunci)) {
+                    $data[$kolom_kunci] = $siswa_lama->$kolom_kunci;
+                }
+            }
+        }
+
+        // Eksekusi update ke tabel siswa satu kali setelah $data aman
         $this->db->where('id', $id);
         $this->db->update('siswa', $data);
+
+        // Catat log jika yang mengubah adalah staf
+        if ($role_aktif === 'staf' && $siswa_lama) {
+            $label_field = [
+                // Data Pribadi
+                'nama_panggilan'        => 'Nama Panggilan',
+                'no_kk'                 => 'No. KK',
+                'no_akte_lahir'         => 'No. Akta Lahir',
+                'agama'                 => 'Agama',
+                'kewarganegaraan_siswa' => 'Kewarganegaraan',
+                'status_orang_tua'      => 'Status Orang Tua',
+                'bahasa_sehari_hari'    => 'Bahasa Sehari-hari',
+                'berkebutuhan_khusus'   => 'Berkebutuhan Khusus',
+
+                // Alamat & Kontak
+                'province_id'           => 'Provinsi',
+                'regency_id'            => 'Kabupaten / Kota',
+                'district_id'           => 'Kecamatan',
+                'village_id'            => 'Desa / Kelurahan',
+                'jalan'                 => 'Jalan',
+                'dusun'                 => 'Dusun',
+                'rt'                    => 'RT',
+                'rw'                    => 'RW',
+                'lintang'               => 'Lintang',
+                'bujur'                 => 'Bujur',
+                'tempat_tinggal'        => 'Jenis Tempat Tinggal',
+                'moda_transportasi'     => 'Moda Transportasi',
+                'no_hp'                 => 'No. HP / WA Siswa',
+
+                // Ayah
+                'ayah_nama'             => 'Nama Ayah',
+                'ayah_nik'              => 'NIK Ayah',
+                'ayah_tahun_lahir'      => 'Tahun Lahir Ayah',
+                'ayah_pendidikan'       => 'Pendidikan Ayah',
+                'ayah_pekerjaan'        => 'Pekerjaan Ayah',
+                'ayah_penghasilan'      => 'Penghasilan Ayah',
+                'ayah_jalan'            => 'Jalan Ayah',
+                'ayah_dusun'            => 'Dusun Ayah',
+                'ayah_rt'               => 'RT Ayah',
+                'ayah_rw'               => 'RW Ayah',
+                'ayah_no_hp'            => 'No. HP Ayah',
+
+                // Ibu
+                'ibu_nik'               => 'NIK Ibu',
+                'ibu_tahun_lahir'       => 'Tahun Lahir Ibu',
+                'ibu_pendidikan'        => 'Pendidikan Ibu',
+                'ibu_pekerjaan'         => 'Pekerjaan Ibu',
+                'ibu_penghasilan'       => 'Penghasilan Ibu',
+                'ibu_jalan'             => 'Jalan Ibu',
+                'ibu_dusun'             => 'Dusun Ibu',
+                'ibu_rt'                => 'RT Ibu',
+                'ibu_rw'                => 'RW Ibu',
+                'ibu_no_hp'             => 'No. HP Ibu',
+
+                // Wali
+                'wali_nama'             => 'Nama Wali',
+                'wali_nik'              => 'NIK Wali',
+                'wali_tahun_lahir'      => 'Tahun Lahir Wali',
+                'wali_pendidikan'       => 'Pendidikan Wali',
+                'wali_pekerjaan'        => 'Pekerjaan Wali',
+                'wali_penghasilan'      => 'Penghasilan Wali',
+                'wali_jalan'            => 'Jalan / Dusun Wali',
+                'wali_rt'               => 'RT Wali',
+                'wali_rw'               => 'RW Wali',
+                'wali_no_hp'            => 'No. HP Wali',
+                'wali_status_hubungan'  => 'Hubungan Wali',
+
+                // Periodik
+                'tinggi_badan'          => 'Tinggi Badan',
+                'berat_badan'           => 'Berat Badan',
+                'lingkar_kepala'        => 'Lingkar Kepala',
+                'jarak_tempuh_kategori' => 'Jarak ke Sekolah',
+                'jarak_km'              => 'Jarak (km)',
+                'waktu_tempuh'          => 'Waktu Tempuh',
+                'jml_saudara_kandung'   => 'Jml. Saudara Kandung',
+                'anak_ke'               => 'Anak Ke-',
+                'jml_saudara_tiri'      => 'Jml. Saudara Tiri',
+                'jml_saudara_angkat'    => 'Jml. Saudara Angkat',
+                'riwayat_penyakit'      => 'Riwayat Penyakit',
+                'golongan_darah'        => 'Golongan Darah',
+
+                // Tamat Belajar / Lulus
+                'nomor_ijazah'          => 'Nomor Ijazah',
+                'tanggal_ijazah'        => 'Tanggal Ijazah',
+                'melanjutkan_ke'        => 'Melanjutkan ke',
+                'bekerja_di'            => 'Bekerja di',
+                'tanggal_mulai_bekerja' => 'Tanggal Mulai Bekerja',
+                'nama_perusahaan'       => 'Nama Perusahaan',
+                'penghasilan_lulus'     => 'Penghasilan Lulus',
+            ];
+
+            $perubahan = [];
+            foreach ($data as $kolom => $nilai_baru) {
+                if (!isset($label_field[$kolom])) {
+                    continue;
+                }
+
+                if (in_array($kolom, $field_terkunci_staf, true)) {
+                    continue;
+                }
+
+                $val_lama = trim((string) ($siswa_lama->$kolom ?? ''));
+                $val_baru = trim((string) ($nilai_baru ?? ''));
+
+                // Lewati jika nilai baru kosong padahal data lama sudah ada isinya
+                if ($val_baru === '' && $val_lama !== '') {
+                    continue;
+                }
+
+                // Lewati jika sama-sama kosong
+                if ($val_lama === '' && $val_baru === '') {
+                    continue;
+                }
+
+                if ($val_lama !== $val_baru) {
+                    $tampil_lama = $val_lama !== '' ? $val_lama : '-';
+                    $tampil_baru = $val_baru !== '' ? $val_baru : '-';
+                    $perubahan[] = $label_field[$kolom] . " ({$tampil_lama} → {$tampil_baru})";
+                }
+            }
+
+            if (!empty($perubahan)) {
+                $nama_staf = $this->session->userdata('nama')
+                    ?: ($this->session->userdata('username') ?: 'Staf');
+
+                $target_nama_bersih = trim((string) ($siswa_lama->nama ?? ''));
+                if ($target_nama_bersih === '') {
+                    $target_nama_bersih = trim((string) ($this->input->post('nama') ?? '-'));
+                }
+
+                $this->db->insert('log_aktivitas_staf', [
+                    'id_user'          => $this->session->userdata('id_user') ?? $this->session->userdata('id'),
+                    'nama_staf'        => $nama_staf,
+                    'role'             => 'staf',
+                    'modul'            => 'Siswa',
+                    'target_id'        => $id,
+                    'target_nama'      => $target_nama_bersih !== '' ? $target_nama_bersih : '-',
+                    'perubahan_detail' => implode(', ', $perubahan),
+                    'dibaca_admin'     => 0,
+                    'created_at'       => date('Y-m-d H:i:s'),
+                ]);
+            }
+        }
 
         $this->session->set_flashdata('success', 'Data siswa berhasil diperbarui!');
         redirect('siswa/edit/' . $id);
