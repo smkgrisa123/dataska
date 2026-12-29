@@ -1,7 +1,7 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
-class Master_kelas extends MY_Controller // Menggunakan MY_Controller sesuai permintaan
+class Master_Kelas extends MY_Controller // Menggunakan MY_Controller sesuai permintaan
 {
     public function __construct()
     {
