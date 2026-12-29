@@ -136,7 +136,7 @@
                 this.isModalOpen = true;
             },
             editData(id) {
-                fetch(`<?= base_url('master_kelas/get_by_id/') ?>${id}`)
+                fetch(`<?= base_url('Master_Kelas/get_by_id/') ?>${id}`)
                     .then(res => res.json())
                     .then(data => {
                         this.modalTitle = 'Ubah Master Kelas';
