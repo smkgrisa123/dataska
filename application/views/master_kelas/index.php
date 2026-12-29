@@ -38,7 +38,7 @@
                                 <button @click="editData(<?= $mk->id; ?>)" class="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded text-xs transition flex items-center gap-1">
                                     <i class="fa-solid fa-pen text-[10px]"></i> Ubah
                                 </button>
-                                <button @click="konfirmasiHapus('<?= base_url('master_kelas/hapus/' . $mk->id); ?>')" class="px-2.5 py-1 bg-rose-500 hover:bg-rose-600 text-white rounded text-xs transition flex items-center gap-1">
+                                <button @click="konfirmasiHapus('<?= base_url('Master_Kelas/hapus/' . $mk->id); ?>')" class="px-2.5 py-1 bg-rose-500 hover:bg-rose-600 text-white rounded text-xs transition flex items-center gap-1">
                                     <i class="fa-solid fa-trash text-[10px]"></i> Hapus
                                 </button>
                             </div>
