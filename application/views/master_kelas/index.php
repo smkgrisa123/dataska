@@ -32,13 +32,13 @@
                 foreach ($master_kelas as $mk): ?>
                     <tr class="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50">
                         <td class="py-3 px-4"><?= $no++; ?></td>
-                        <td class="py-3 px-4 font-semibold"><?= $mk->nama_kelas; ?></td>
+                        <td class="py-3 px-4 font-semibold"><?= htmlspecialchars($mk->nama_kelas, ENT_QUOTES, 'UTF-8'); ?></td>
                         <td class="py-3 px-4 text-center">
                             <div class="flex items-center justify-center gap-1.5">
-                                <button @click="editData(<?= $mk->id; ?>)" class="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded text-xs transition flex items-center gap-1">
+                                <button @click="editData(<?= (int) $mk->id; ?>)" class="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded text-xs transition flex items-center gap-1">
                                     <i class="fa-solid fa-pen text-[10px]"></i> Ubah
                                 </button>
-                                <button @click="konfirmasiHapus('<?= base_url('Master_Kelas/hapus/' . $mk->id); ?>')" class="px-2.5 py-1 bg-rose-500 hover:bg-rose-600 text-white rounded text-xs transition flex items-center gap-1">
+                                <button @click="konfirmasiHapus('<?= site_url('Master_Kelas/hapus/' . (int) $mk->id); ?>')" class="px-2.5 py-1 bg-rose-500 hover:bg-rose-600 text-white rounded text-xs transition flex items-center gap-1">
                                     <i class="fa-solid fa-trash text-[10px]"></i> Hapus
                                 </button>
                             </div>
@@ -59,7 +59,7 @@
                 </button>
             </div>
 
-            <form action="<?= base_url('master_kelas/simpan'); ?>" method="POST">
+            <form action="<?= site_url('Master_Kelas/simpan'); ?>" method="POST">
                 <input type="hidden" name="id" x-model="formData.id">
 
                 <div class="space-y-4">
@@ -87,6 +87,7 @@
                 $('#tabelMasterKelas').DataTable().destroy();
             }
             $('#tabelMasterKelas').DataTable({
+                "order": [],
                 "language": {
                     "search": "Cari:",
                     "lengthMenu": "Tampilkan _MENU_ data",
@@ -114,7 +115,7 @@
             });
             Toast.fire({
                 icon: 'success',
-                title: '<?= $this->session->flashdata('success'); ?>'
+                title: '<?= htmlspecialchars($this->session->flashdata('success'), ENT_QUOTES, 'UTF-8'); ?>'
             });
         <?php endif; ?>
     });
@@ -136,8 +137,11 @@
                 this.isModalOpen = true;
             },
             editData(id) {
-                fetch(`<?= base_url('Master_Kelas/get_by_id/') ?>${id}`)
-                    .then(res => res.json())
+                fetch(`<?= site_url('Master_Kelas/get_by_id/') ?>${id}`)
+                    .then(res => {
+                        if (!res.ok) throw new Error('Gagal mengambil data');
+                        return res.json();
+                    })
                     .then(data => {
                         this.modalTitle = 'Ubah Master Kelas';
                         this.formData = {
@@ -145,6 +149,13 @@
                             nama_kelas: data.nama_kelas
                         };
                         this.isModalOpen = true;
+                    })
+                    .catch(() => {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal',
+                            text: 'Data master kelas tidak dapat dimuat.'
+                        });
                     });
             },
             konfirmasiHapus(urlDelete) {
@@ -161,7 +172,7 @@
                     if (result.isConfirmed) {
                         window.location.href = urlDelete;
                     }
-                })
+                });
             }
         }
     }

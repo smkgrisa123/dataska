@@ -5,6 +5,16 @@ class Model_Master_Kelas extends CI_Model
 {
     public function get_all()
     {
+        $this->db->order_by("
+        CASE
+            WHEN nama_kelas LIKE 'XII %' OR nama_kelas = 'XII' THEN 3
+            WHEN nama_kelas LIKE 'XI %'  OR nama_kelas = 'XI'  THEN 2
+            WHEN nama_kelas LIKE 'X %'   OR nama_kelas = 'X'   THEN 1
+            ELSE 4
+        END
+    ", 'ASC', FALSE);
+        $this->db->order_by('nama_kelas', 'ASC');
+
         return $this->db->get('master_kelas')->result();
     }
 
