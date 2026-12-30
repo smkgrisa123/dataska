@@ -207,4 +207,31 @@ class M_Guru extends CI_Model
         $this->db->where('id', $penugasan_id);
         return $this->db->delete('guru_penugasan');
     }
+
+    public function delete_guru($ids)
+    {
+        if (empty($ids)) {
+            return false;
+        }
+
+        if (!is_array($ids)) {
+            $ids = [$ids];
+        }
+
+        $ids = array_values(array_filter(array_map('intval', $ids)));
+        if (empty($ids)) {
+            return false;
+        }
+
+        // Bersihkan data turunan agar tidak nyangkut (sesuaikan jika tabel Anda pakai foreign key CASCADE)
+        $this->db->where_in('guru_id', $ids)->delete('guru_sertifikasi');
+        $this->db->where_in('guru_id', $ids)->delete('guru_pendidikan');
+        $this->db->where_in('guru_id', $ids)->delete('guru_anak');
+        $this->db->where_in('guru_id', $ids)->delete('guru_diklat');
+        $this->db->where_in('guru_id', $ids)->delete('guru_dokumen');
+        $this->db->where_in('guru_id', $ids)->delete('guru_penugasan');
+
+        $this->db->where_in('id', $ids);
+        return $this->db->delete('guru');
+    }
 }
