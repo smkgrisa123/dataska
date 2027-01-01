@@ -183,8 +183,11 @@ $is_admin    = ($role_bersih === 'administrator');
                         <select name="id_gtk" x-model="formData.id_gtk" required class="w-full text-xs px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                             <option value="">-- Pilih Wali Kelas (GTK) --</option>
                             <?php foreach ($gtk as $g): ?>
-                                <option value="<?= $g->id; ?>"><?= $g->nama_lengkap; ?></option>
+                                <option value="<?= $g->id; ?>"><?= html_escape($g->nama_lengkap); ?></option>
                             <?php endforeach; ?>
+                            <template x-if="formData.id_gtk && !<?= htmlspecialchars(json_encode(array_map('strval', array_column($gtk, 'id'))), ENT_QUOTES); ?>.includes(String(formData.id_gtk))">
+                                <option :value="formData.id_gtk" x-text="formData.nama_gtk ? formData.nama_gtk + ' (Non-Wali Kelas)' : 'GTK #' + formData.id_gtk"></option>
+                            </template>
                         </select>
                     </div>
 

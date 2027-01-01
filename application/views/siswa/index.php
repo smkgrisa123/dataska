@@ -5,6 +5,12 @@
 <script src="https://cdn.datatables.net/1.13.6/js/dataTables.tailwindcss.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
+<?php
+$role_aktif    = strtolower(trim((string) ($role ?? $this->session->userdata('role'))));
+$is_wali_kelas = ($role_aktif === 'wali_kelas');
+$is_staf       = ($role_aktif === 'staf');
+?>
+
 <div class="p-6" x-data="siswaApp()">
 
     <!-- Toast Flashdata dari Controller (jika ada) -->
@@ -31,39 +37,42 @@
         <div class="flex flex-wrap items-center gap-2">
 
             <!-- Tombol Tambah & Import HANYA untuk Admin/Staff -->
-            <?php
-            $role_aktif = strtolower(trim((string) ($role ?? $this->session->userdata('role'))));
-            if ($role_aktif !== 'wali_kelas' && $role_aktif !== 'staf'):
-            ?>
-                <!-- Tombol Tambah (Memicu Modal) -->
+            <?php if (!$is_wali_kelas && !$is_staf): ?>
                 <button @click="openModalTambah()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
                     <i class="fa-solid fa-user-plus mr-2"></i>Tambah
                 </button>
 
-                <!-- Tombol Upload / Import Excel -->
                 <button type="button" onclick="$('#modalImport').removeClass('hidden')" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
                     <i class="fa-solid fa-file-excel mr-2"></i> Import Excel
                 </button>
             <?php endif; ?>
 
-            <!-- Tombol Download / Export Excel (Bisa diakses oleh semua, termasuk Wali Kelas) -->
+            <!-- Tombol Download / Export Excel -->
             <a href="<?= base_url('siswa/export_excel'); ?>" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
                 <i class="fa-solid fa-download mr-2"></i> Download
             </a>
-            <button :disabled="selectedIds.length !== 1"
-                @click="editData()"
-                :class="selectedIds.length === 1 ? 'bg-purple-600 hover:bg-purple-700 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
-                class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
-                <i class="fa-solid fa-pen-to-square mr-2"></i> Ubah
-            </button>
 
-            <?php
-            $role_aktif = strtolower(trim((string) ($role ?? $this->session->userdata('role'))));
-            if ($role_aktif !== 'wali_kelas' && $role_aktif !== 'staf'):
-            ?>
-                <!-- Tombol Ubah -->
+            <!-- Wali Kelas: Lihat Data | Selain Wali Kelas: Ubah -->
+            <?php if ($is_wali_kelas): ?>
+                <button type="button"
+                    :disabled="selectedIds.length !== 1"
+                    @click="lihatData()"
+                    :class="selectedIds.length === 1 ? 'bg-sky-600 hover:bg-sky-700 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
+                    class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
+                    <i class="fa-solid fa-eye mr-2"></i> Lihat Data
+                </button>
+            <?php else: ?>
+                <button type="button"
+                    :disabled="selectedIds.length !== 1"
+                    @click="editData()"
+                    :class="selectedIds.length === 1 ? 'bg-purple-600 hover:bg-purple-700 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
+                    class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
+                    <i class="fa-solid fa-pen-to-square mr-2"></i> Ubah
+                </button>
+            <?php endif; ?>
 
-                <!-- Tombol Hapus -->
+            <!-- Tombol Hapus & Validasi HANYA untuk Admin/Staff -->
+            <?php if (!$is_wali_kelas && !$is_staf): ?>
                 <button :disabled="selectedIds.length === 0"
                     @click="hapusData()"
                     :class="selectedIds.length > 0 ? 'bg-rose-500 hover:bg-rose-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
@@ -71,7 +80,6 @@
                     <i class="fa-solid fa-trash-can mr-2"></i> Hapus
                 </button>
 
-                <!-- Tombol Validasi -->
                 <button :disabled="selectedIds.length === 0"
                     @click="validasiData()"
                     :class="selectedIds.length > 0 ? 'bg-sky-500 hover:bg-sky-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
@@ -79,6 +87,7 @@
                     <i class="fa-solid fa-circle-check mr-2"></i> Validasi
                 </button>
             <?php endif; ?>
+
             <!-- Tombol Cetak PDF -->
             <button :disabled="selectedIds.length === 0"
                 @click="cetakPdfPilihan()"
@@ -232,14 +241,14 @@
 <script>
     $(document).ready(function() {
         var table = $('#tabelSiswa').DataTable({
-            "scrollY": "350px", // Tinggi optimal agar informasi bawah tidak terpotong saat zoom 85%-100%
-            "scrollX": true, // Mengaktifkan scroll horizontal
-            "scrollCollapse": true, // Menyusutkan tinggi tabel secara otomatis jika data sedikit
+            "scrollY": "350px",
+            "scrollX": true,
+            "scrollCollapse": true,
             "paging": true,
-            "autoWidth": false, // Mencegah lebar kolom header dan isi tidak sinkron/tidak lurus
+            "autoWidth": false,
             "order": [
                 [3, "asc"]
-            ], // Mengurutkan tabel secara otomatis berdasarkan kolom Nama (indeks 3) dari A-Z
+            ],
             "language": {
                 "search": "Cari:",
                 "lengthMenu": "Tampilkan _MENU_ data",
@@ -259,7 +268,6 @@
             }]
         });
 
-        // Memastikan keselarasan kolom lurus sempurna setelah tabel dimuat dan saat ukuran window berubah
         setTimeout(function() {
             table.columns.adjust();
         }, 200);
@@ -268,13 +276,11 @@
             table.columns.adjust();
         });
 
-        // Event listener untuk dropdown filter rombel secara live
         $('#filterRombel').on('change', function() {
             var selectedRombel = $(this).val();
             table.column(10).search(selectedRombel).draw();
         });
 
-        // Penangkap Session Flashdata untuk Toast Notification
         <?php if ($this->session->flashdata('success')) : ?>
             Swal.fire({
                 toast: true,
@@ -340,6 +346,12 @@
                     rombel: ''
                 };
                 this.isModalOpen = true;
+            },
+
+            lihatData() {
+                if (this.selectedIds.length !== 1) return;
+                let id = this.selectedIds[0];
+                window.location.href = '<?= base_url('siswa/detail/'); ?>' + id;
             },
 
             editData() {
@@ -427,7 +439,6 @@
         <h3 class="text-lg font-bold mb-2">Import Data Siswa dari Excel</h3>
         <p class="text-xs text-gray-500 mb-4">Pastikan data yang di-import sudah sesuai dengan format template resmi.</p>
 
-        <!-- Tombol Download Template -->
         <div class="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg flex items-center justify-between">
             <div>
                 <span class="block text-xs font-semibold text-blue-700">Belum punya formatnya?</span>
@@ -438,7 +449,6 @@
             </a>
         </div>
 
-        <!-- Form Upload -->
         <form action="<?= base_url('siswa/import_excel'); ?>" method="post" enctype="multipart/form-data">
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 mb-2">Pilih File Excel yang Telah Diisi (.xls)</label>

@@ -13,74 +13,132 @@ class Users extends MY_Controller // Dilindungi oleh akses login/admin
     // 1. READ (Tampil Data & Data Pendukung untuk Modal)
     public function index()
     {
-        $data['title']          = 'Manajemen Hak Akses - DATASKA';
-        $data['users']          = $this->db->get('users')->result();
+        $data['title']      = 'Manajemen Hak Akses - DATASKA';
+        $data['users']      = $this->db->get('users')->result();
+        $data['list_peran'] = $this->db->get('peran')->result();
 
-        // Ambil data peran
-        $data['list_peran']     = $this->db->get('peran')->result();
-
-        // Ambil PTK beserta peran penugasannya (tanpa group_by agar relasi peran terbawa)
+        // Ambil PTK beserta peran penugasannya
         $this->db->select('guru.id as guru_id, guru.nama_lengkap, peran.nama_peran');
         $this->db->from('guru');
         $this->db->join('guru_penugasan', 'guru_penugasan.guru_id = guru.id', 'inner');
         $this->db->join('peran', 'peran.id = guru_penugasan.peran_id', 'inner');
-        $data['list_ptk']       = $this->db->get()->result();
+        $data['list_ptk'] = $this->db->get()->result();
+
+        // Ambil data guru untuk pencocokan id_gtk <-> nama_lengkap
+        $guru_rows       = $this->db->get('guru')->result();
+        $guru_by_id      = [];
+        $guru_id_by_name = [];
+        foreach ($guru_rows as $g) {
+            $gid = (string) $g->id;
+            $guru_by_id[$gid] = $g->nama_lengkap;
+            $guru_id_by_name[strtolower(trim($g->nama_lengkap))] = $gid;
+        }
 
         // Ambil data rombel lengkap dengan join
         $this->db->select('rombel.*, tingkat.nama as nama_tingkat, master_kelas.nama_kelas');
         $this->db->from('rombel');
         $this->db->join('tingkat', 'tingkat.id = rombel.id_tingkat', 'left');
         $this->db->join('master_kelas', 'master_kelas.id = rombel.id_master_kelas', 'left');
-        $data['master_rombel']  = $this->db->get()->result();
+        $this->db->order_by('rombel.id', 'ASC');
+        $data['master_rombel'] = $this->db->get()->result();
+
+        // Mapping nama user per id & daftar username yang sudah ada
+        $user_names         = [];
+        $existing_usernames = [];
+        foreach ($data['users'] as $u) {
+            $uid = (string) $u->id;
+            $user_names[$uid] = $u->nama;
+
+            $uname = strtolower(trim((string) $u->username));
+            if ($uname !== '') {
+                $existing_usernames[] = $uname;
+            }
+        }
+
+        // Mapping rombel per id_gtk (guru.id atau users.id), nama rombel, & pemilik
+        $rombel_by_gtk       = [];
+        $rombel_names_by_gtk = [];
+        $rombel_owner_map    = [];
+        $rombel_by_ptk_name  = [];
+        $ptk_owner_keys      = [];
+
+        foreach ($data['master_rombel'] as $r) {
+            $label = $r->nama_kelas ?: trim(($r->nama_tingkat ?? '') . ' ' . ($r->nama ?? ''));
+            if (!empty($r->id_gtk)) {
+                $gtk_key    = (string) $r->id_gtk;
+                $owner_name = $guru_by_id[$gtk_key] ?? ($user_names[$gtk_key] ?? 'GTK #' . $gtk_key);
+                $name_key   = strtolower(trim($owner_name));
+
+                $rombel_by_gtk[$gtk_key][]         = (string) $r->id;
+                $rombel_names_by_gtk[$gtk_key][]   = $label;
+                $rombel_owner_map[(string) $r->id] = [
+                    'gtk_id' => $gtk_key,
+                    'nama'   => $owner_name,
+                ];
+
+                if ($name_key !== '') {
+                    $rombel_by_ptk_name[$name_key][] = (string) $r->id;
+                    $ptk_owner_keys[] = $name_key;
+                }
+            }
+        }
+
+        foreach ($rombel_by_ptk_name as $k => $arr) {
+            $rombel_by_ptk_name[$k] = array_values(array_unique($arr));
+        }
+
+        $data['rombel_by_gtk']       = $rombel_by_gtk;
+        $data['rombel_names_by_gtk'] = $rombel_names_by_gtk;
+        $data['rombel_owner_map']    = $rombel_owner_map;
+        $data['rombel_by_ptk_name']  = $rombel_by_ptk_name;
+        $data['guru_id_by_name']     = $guru_id_by_name;
+        $data['ptk_owner_keys']      = array_values(array_unique($ptk_owner_keys));
+        $data['existing_usernames']  = array_values(array_unique($existing_usernames));
 
         $this->load->view('template/header', $data);
         $this->load->view('users/index', $data);
         $this->load->view('template/footer');
     }
 
-    // 2. CREATE (Tambah Data Pengguna & Relasi Rombel)
+    // 2. CREATE (Hanya buat akun users; penugasan rombel tetap diatur di menu Rombel)
     public function simpan()
     {
-        $nama      = $this->input->post('nama', true);
-        $username  = $this->input->post('username', true);
-        $password  = $this->input->post('password', true);
-        $role      = $this->input->post('role', true);
-        $rombel_id = $this->input->post('rombel_id', true);
+        $nama     = $this->input->post('nama', true);
+        $username = $this->input->post('username', true);
+        $password = $this->input->post('password', true);
+        $role     = $this->input->post('role', true);
 
-        // Validasi sederhananya
         $this->form_validation->set_rules('nama', 'Nama', 'required|trim');
-        $this->form_validation->set_rules('username', 'Username', 'required|trim|is_unique[users.username]');
+        $this->form_validation->set_rules(
+            'username',
+            'Username',
+            'required|trim|is_unique[users.username]',
+            ['is_unique' => 'Username tersebut sudah digunakan. Silakan pilih username lain.']
+        );
         $this->form_validation->set_rules('password', 'Password', 'required|trim|min_length[5]');
         $this->form_validation->set_rules('role', 'Peran', 'required');
 
         if ($this->form_validation->run() == FALSE) {
             $this->session->set_flashdata('error', validation_errors());
             redirect('users');
-        } else {
-            // Data untuk tabel users
-            $data_user = [
-                'nama'     => $nama,
-                'username' => $username,
-                'password' => password_hash($password, PASSWORD_DEFAULT),
-                'role'     => $role,
-                'status'   => 'Aktif'
-            ];
-
-            $this->db->insert('users', $data_user);
-            $user_id = $this->db->insert_id(); // Ambil ID user yang baru saja dibuat
-
-            // Jika role yang dipilih adalah wali kelas dan rombel dipilih, update tabel rombel
-            if ($role === 'wali_kelas' && !empty($rombel_id)) {
-                $this->db->where('id', $rombel_id);
-                $this->db->update('rombel', ['id_gtk' => $user_id]);
-            }
-
-            $this->session->set_flashdata('success', 'Pengguna baru berhasil ditambahkan!');
-            redirect('users');
+            return;
         }
+
+        $data_user = [
+            'nama'     => $nama,
+            'username' => $username,
+            'password' => password_hash($password, PASSWORD_DEFAULT),
+            'role'     => $role,
+            'status'   => 'Aktif'
+        ];
+
+        $this->db->insert('users', $data_user);
+
+        $this->session->set_flashdata('success', 'Pengguna baru berhasil ditambahkan!');
+        redirect('users');
     }
 
-    // 3. EDIT (Ubah Data Pengguna)
+    // 3. EDIT (Ubah data akun users tanpa mengubah tabel rombel)
     public function edit($id)
     {
         $nama     = $this->input->post('nama', true);
@@ -94,7 +152,6 @@ class Users extends MY_Controller // Dilindungi oleh akses login/admin
             'status' => $status
         ];
 
-        // Jika password diisi, update passwordnya juga
         if (!empty($password)) {
             $data_update['password'] = password_hash($password, PASSWORD_DEFAULT);
         }
@@ -106,7 +163,7 @@ class Users extends MY_Controller // Dilindungi oleh akses login/admin
         redirect('users');
     }
 
-    // 4. HAPUS (Hapus Pengguna)
+    // 4. HAPUS (Hapus akun users tanpa menghapus penugasan rombel)
     public function hapus($id)
     {
         $this->db->where('id', $id);

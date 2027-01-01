@@ -149,6 +149,11 @@ $dashboard_url = base_url('dashboard');
                         <i class="fa-solid fa-clipboard-user w-5 text-center mr-2"></i>
                         <span>Tugas Tambahan</span>
                     </a>
+
+                    <a href="<?= base_url('peran') ?>" class="flex items-center px-4 py-2.5 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'peran') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
+                        <i class="fa-solid fa-user-shield w-5 text-center mr-2"></i>
+                        <span>Peran</span>
+                    </a>
                     <a href="<?= base_url('pekerjaan') ?>" class="flex items-center px-4 py-2.5 text-xs font-medium rounded-xl transition-colors <?= ($this->uri->segment(1) == 'pekerjaan') ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50'; ?>">
                         <i class="fa-solid fa-briefcase w-5 text-center mr-2"></i>
                         <span>Pekerjaan</span>

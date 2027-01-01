@@ -12,18 +12,26 @@ class Rombel extends MY_Controller
 
     public function index()
     {
-        $data['rombel']       = $this->Model_Rombel->get_all();
-        $data['tingkat']      = $this->db->get('tingkat')->result();
-        $data['kompetensi']   = $this->db->get('kompetensi')->result();
-        $data['master_kelas'] = $this->db->get('master_kelas')->result();
-        $data['gtk']          = $this->db->get('guru')->result();
+        $data['rombel']            = $this->Model_Rombel->get_all();
+        $data['tingkat']           = $this->db->get('tingkat')->result();
+        $data['kompetensi']        = $this->db->get('kompetensi')->result();
+        $data['master_kelas']      = $this->db->get('master_kelas')->result();
         $data['tahun_ajaran_list'] = $this->db->get('tahun_ajaran')->result();
+
+        // Hanya ambil GTK yang punya penugasan Wali Kelas
+        $this->db->distinct();
+        $this->db->select('guru.id, guru.nama_lengkap');
+        $this->db->from('guru');
+        $this->db->join('guru_penugasan', 'guru_penugasan.guru_id = guru.id', 'inner');
+        $this->db->join('peran', 'peran.id = guru_penugasan.peran_id', 'inner');
+        $this->db->where("LOWER(REPLACE(TRIM(peran.nama_peran), ' ', '_')) =", 'wali_kelas');
+        $this->db->order_by('guru.nama_lengkap', 'ASC');
+        $data['gtk'] = $this->db->get()->result();
 
         $this->load->view('template/header', $data);
         $this->load->view('rombel/index', $data);
         $this->load->view('template/footer');
     }
-
     public function simpan()
     {
         $data = array(
