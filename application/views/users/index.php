@@ -15,6 +15,7 @@ $existing_usernames_json = htmlspecialchars(json_encode($existing_usernames ?? [
         editId: '',
         editNama: '',
         editUsername: '',
+        editOriginalUsername: '',
         editRole: '',
         editStatus: '',
         editRombelIds: [],
@@ -31,6 +32,11 @@ $existing_usernames_json = htmlspecialchars(json_encode($existing_usernames ?? [
         get isUsernameDuplicate() {
             const val = (this.addUsername || '').trim().toLowerCase();
             return val !== '' && this.existingUsernames.includes(val);
+        },
+        get isEditUsernameDuplicate() {
+            const val = (this.editUsername || '').trim().toLowerCase();
+            const ori = (this.editOriginalUsername || '').trim().toLowerCase();
+            return val !== '' && val !== ori && this.existingUsernames.includes(val);
         },
         openAddModal() {
             this.addRole = '';
@@ -173,6 +179,7 @@ $existing_usernames_json = htmlspecialchars(json_encode($existing_usernames ?? [
                                             editId = '<?= $u->id; ?>';
                                             editNama = '<?= html_escape($u->nama); ?>';
                                             editUsername = '<?= html_escape($u->username); ?>';
+                                            editOriginalUsername = '<?= html_escape($u->username); ?>';
                                             editRole = '<?= $u->role; ?>';
                                             editStatus = '<?= $u->status; ?>';
                                             editRombelIds = <?= htmlspecialchars(json_encode($current_rombel_ids), ENT_QUOTES); ?>;
@@ -337,7 +344,18 @@ $existing_usernames_json = htmlspecialchars(json_encode($existing_usernames ?? [
                 </div>
                 <div>
                     <label class="block mb-1 text-xs font-bold text-gray-700 dark:text-gray-300">Username</label>
-                    <input type="text" name="username" x-model="editUsername" class="w-full h-10 px-3 border border-gray-200 rounded-xl text-xs bg-gray-100 dark:bg-gray-900 dark:border-gray-700 dark:text-gray-400 cursor-not-allowed" readonly title="Username tidak dapat diubah">
+                    <input type="text"
+                        name="username"
+                        x-model="editUsername"
+                        autocomplete="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                        :class="isEditUsernameDuplicate ? 'border-red-500 focus:border-red-500' : 'border-gray-200 focus:border-blue-500'"
+                        class="w-full h-10 px-3 border rounded-xl text-xs bg-gray-50 dark:bg-gray-900 dark:border-gray-700 dark:text-white focus:outline-none"
+                        required>
+                    <p x-show="isEditUsernameDuplicate" x-cloak class="mt-1 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                        <i class="fa-solid fa-circle-exclamation mr-1"></i> Username sudah digunakan pengguna lain.
+                    </p>
                 </div>
                 <div>
                     <label class="block mb-1 text-xs font-bold text-gray-700 dark:text-gray-300">Password Baru <span class="text-[10px] text-gray-400 font-normal">(Opsional)</span></label>
@@ -401,7 +419,12 @@ $existing_usernames_json = htmlspecialchars(json_encode($existing_usernames ?? [
 
                 <div class="flex justify-end space-x-2 pt-3 border-t border-gray-100 dark:border-gray-700">
                     <button type="button" @click="showEditModal = false" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-600 text-xs font-semibold cursor-pointer">Batal</button>
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm cursor-pointer">Simpan Perubahan</button>
+                    <button type="submit"
+                        :disabled="isEditUsernameDuplicate"
+                        :class="isEditUsernameDuplicate ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700 cursor-pointer'"
+                        class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold shadow-sm">
+                        Simpan Perubahan
+                    </button>
                 </div>
             </form>
         </div>

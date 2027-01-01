@@ -139,17 +139,37 @@ class Users extends MY_Controller // Dilindungi oleh akses login/admin
     }
 
     // 3. EDIT (Ubah data akun users tanpa mengubah tabel rombel)
+    // 3. EDIT (Ubah data akun users termasuk username, dengan cek duplikat)
     public function edit($id)
     {
         $nama     = $this->input->post('nama', true);
+        $username = trim((string) $this->input->post('username', true));
         $password = $this->input->post('password', true);
         $role     = $this->input->post('role', true);
         $status   = $this->input->post('status', true);
 
+        if ($username === '') {
+            $this->session->set_flashdata('error', 'Username wajib diisi.');
+            redirect('users');
+            return;
+        }
+
+        // Cek apakah username sudah dipakai oleh user lain
+        $this->db->where('LOWER(TRIM(username)) =', strtolower($username));
+        $this->db->where('id !=', (int) $id);
+        $existing = $this->db->get('users')->row();
+
+        if ($existing) {
+            $this->session->set_flashdata('error', 'Username tersebut sudah digunakan oleh pengguna lain.');
+            redirect('users');
+            return;
+        }
+
         $data_update = [
-            'nama'   => $nama,
-            'role'   => $role,
-            'status' => $status
+            'nama'     => $nama,
+            'username' => $username,
+            'role'     => $role,
+            'status'   => $status
         ];
 
         if (!empty($password)) {
