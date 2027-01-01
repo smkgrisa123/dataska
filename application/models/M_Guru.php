@@ -6,6 +6,8 @@ class M_Guru extends CI_Model
 
     public function get_all_guru()
     {
+        $this->db->where("(status IS NULL OR status != 'Keluar')", null, false);
+        $this->db->order_by('nama_lengkap', 'ASC');
         return $this->db->get('guru')->result();
     }
 

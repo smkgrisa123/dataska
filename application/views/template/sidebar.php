@@ -212,10 +212,8 @@ $dashboard_url = base_url('dashboard');
                 </button>
 
                 <div x-show="openGuru && sidebarOpen" x-cloak x-transition class="pl-9 pr-2 py-1 space-y-1">
-                    <a href="<?= site_url('guru'); ?>" class="block px-3 py-2 text-xs rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/40">PTK</a>
-                    <?php if (!$is_staf) : ?>
-                        <a href="#" class="block px-3 py-2 text-xs rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/40">Tendik</a>
-                    <?php endif; ?>
+                    <a href="<?= site_url('guru'); ?>" class="block px-3 py-2 text-xs rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/40">PTK & Tendik</a>
+                    <a href="<?= site_url('guru/non_aktif'); ?>" class="block px-3 py-2 text-xs rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/40">Non Aktif</a>
                 </div>
             </div>
         <?php endif; ?>

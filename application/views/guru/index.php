@@ -72,6 +72,12 @@ $is_admin    = ($role_bersih === 'administrator');
                 </button>
             <?php endif; ?>
 
+            <!-- Tombol Download Excel -->
+            <a href="<?= base_url('guru/export_excel'); ?>"
+                class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
+                <i class="fa-solid fa-file-excel mr-2"></i> Download
+            </a>
+
             <!-- Tombol Validasi -->
             <?php if (!$is_staf) : ?>
                 <button :disabled="selectedIds.length === 0"
@@ -83,26 +89,24 @@ $is_admin    = ($role_bersih === 'administrator');
             <?php endif; ?>
 
 
-            <!-- Tombol Penugasan (Aktif jika 1 data dipilih) -->
+            <!-- Tombol Registrasi Keluar (Aktif jika 1 data dipilih) -->
             <?php if (!$is_staf) : ?>
                 <button :disabled="selectedIds.length !== 1"
-                    @click="penugasanData()"
-                    :class="selectedIds.length === 1 ? 'bg-gray-600 hover:bg-gray-700 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
+                    @click="registrasiKeluar()"
+                    :class="selectedIds.length === 1 ? 'bg-amber-600 hover:bg-amber-700 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
                     class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
-                    <i class="fa-solid fa-user-shield mr-2"></i> Penugasan
+                    <i class="fa-solid fa-right-from-bracket mr-2"></i> Registrasi Keluar
                 </button>
             <?php endif; ?>
 
 
             <!-- Tombol Profil Guru (Aktif jika 1 data dipilih) -->
-            <?php if (!$is_staf) : ?>
-                <button :disabled="selectedIds.length !== 1"
-                    @click="profilGuru()"
-                    :class="selectedIds.length === 1 ? 'bg-slate-700 hover:bg-slate-800 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
-                    class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
-                    <i class="fa-solid fa-user mr-2"></i> Profil Guru
-                </button>
-            <?php endif; ?>
+            <button :disabled="selectedIds.length !== 1"
+                @click="profilGuru()"
+                :class="selectedIds.length === 1 ? 'bg-slate-700 hover:bg-slate-800 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'"
+                class="px-4 py-2 text-xs font-semibold rounded-lg flex items-center shadow-sm transition">
+                <i class="fa-solid fa-user mr-2"></i> Profil Guru
+            </button>
         </div>
 
     </div>
@@ -133,7 +137,12 @@ $is_admin    = ($role_bersih === 'administrator');
                                 <input type="checkbox" value="<?= $row->id; ?>" x-model="selectedIds" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
                             </td>
                             <td class="p-3">
-                                <span class="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-semibold">Aktif</span>
+                                <?php $sts = $row->status ?? 'Aktif'; ?>
+                                <?php if (strtolower($sts) === 'keluar'): ?>
+                                    <span class="px-2 py-1 bg-rose-100 text-rose-700 rounded text-xs font-semibold">Keluar</span>
+                                <?php else: ?>
+                                    <span class="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-semibold"><?= htmlspecialchars($sts, ENT_QUOTES, 'UTF-8'); ?></span>
+                                <?php endif; ?>
                             </td>
                             <td class="p-3 font-medium text-gray-900 dark:text-white"><?= $row->nama_lengkap; ?></td>
                             <td class="p-3"><?= $row->jk; ?></td>
@@ -143,7 +152,7 @@ $is_admin    = ($role_bersih === 'administrator');
                             <td class="p-3"><?= isset($row->nuptk) ? $row->nuptk : '-'; ?></td>
                             <td class="p-3">
                                 <?php
-                                // Sesuaikan 'jenis_ptk' dengan nama kolom di database Anda 
+                                // Sesuaikan 'jenis_ptk' dengan nama kolom di database Anda
                                 // (atau bisa diganti dengan nama relasi jika diambil dari join tabel lain, misal $row->nama_jenis_ptk)
                                 echo isset($row->jenis_ptk) ? $row->jenis_ptk : '-';
                                 ?>
@@ -211,7 +220,7 @@ $is_admin    = ($role_bersih === 'administrator');
     </div>
 
     <!-- Panggil File Modal Penugasan DI DALAM WADAH X-DATA -->
-    <?php $this->load->view('guru/modal_penugasan'); ?>
+    <?php $this->load->view('guru/modal_registrasi_keluar.php'); ?>
 
 </div> <!-- END WADAH X-DATA -->
 
@@ -262,9 +271,9 @@ $is_admin    = ($role_bersih === 'administrator');
             isModalOpen: false,
             modalTitle: 'Tambah Data PTK',
 
-            // State untuk Modal Penugasan
-            openModalPenugasan: false,
-            guruIdPenugasan: null,
+            // State untuk Modal Registrasi Keluar
+            openModalKeluar: false,
+            guruIdKeluar: null,
 
             formData: {
                 id: '',
@@ -279,7 +288,7 @@ $is_admin    = ($role_bersih === 'administrator');
 
             toggleSelectAll() {
                 if (this.selectAll) {
-                    this.selectedIds = [...document.querySelectorAll('tbody input[type="checkbox"]')].map(el => el.value);
+                    this.selectedIds = [...document.querySelectorAll('#tabelGuru tbody input[type="checkbox"]')].map(el => el.value);
                 } else {
                     this.selectedIds = [];
                 }
@@ -306,10 +315,10 @@ $is_admin    = ($role_bersih === 'administrator');
                 window.location.href = '<?= base_url('guru/edit/'); ?>' + id;
             },
 
-            penugasanData() {
+            registrasiKeluar() {
                 if (this.selectedIds.length !== 1) return;
-                this.guruIdPenugasan = this.selectedIds[0];
-                this.openModalPenugasan = true;
+                this.guruIdKeluar = this.selectedIds[0];
+                this.openModalKeluar = true;
             },
 
             profilGuru() {
